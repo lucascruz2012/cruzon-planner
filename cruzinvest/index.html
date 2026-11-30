@@ -2569,7 +2569,7 @@ async function deriveKey(pass,saltB64,iter){
   const km=await SUB.importKey("raw",ENC.encode(pass),{name:"PBKDF2"},false,["deriveKey"]);
   return SUB.deriveKey({name:"PBKDF2",salt:ub64(saltB64),iterations:iter||ITER,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
-const APP_VER="2026-11-19g";
+const APP_VER="2026-11-30a";
 async function seal(obj,key){ /* campos que começam com "_" (pendências, avisos) são deste aparelho e não vão para a nuvem */
   const o=obj&&obj.perfil?Object.fromEntries(Object.entries(obj).filter(([k])=>k[0]!=="_")):obj;
   const iv=rnd(12);const ct=await SUB.encrypt({name:"AES-GCM",iv},key,ENC.encode(JSON.stringify(o)));return{iv:b64(iv),ct:b64(ct)};}
@@ -2879,7 +2879,9 @@ function assinaturaInvHtml(){
 }
 function enterApp(){
   $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
-  applyTheme(V.prefs.tema); armLock(); guardaChave(); go(VIEW||"painel");
+  applyTheme(V.prefs.tema); armLock(); guardaChave();
+  const dupl=limpaProvDup(); if(dupl){ save(); setTimeout(()=>toast("Removi "+dupl+" provento(s) duplicado(s) de importações anteriores."),900); }
+  go(VIEW||"painel");
   marca(!ME?"Só neste aparelho":!NUVEM?"Nuvem indisponível":OFFLINE?"Sem conexão":"Sincronizado ✓",!ME||!NUVEM||OFFLINE);
   clearInterval(POLL); POLL=setInterval(verificaRemoto,15000); verificaAcessoInv(); iniciaTicker(); mostraInstalar(); carregaFiis(); carregaAcoes(); carregaMax52(); carregaRend();
   const old=!V.meta.upd||(Date.now()-new Date(V.meta.upd).getTime())>(V.prefs.autoHoras||6)*3600000;
@@ -2957,11 +2959,33 @@ async function carregaFiis(){
   try{ const r=await fetch("dados/fiis.json",{cache:"no-cache"}); if(!r.ok) return; const j=await r.json(); if(!j||!j.fundos) return;
     const novo=!FIIS||FIIS.gerado!==j.gerado; FIIS=j; try{localStorage.setItem(FIISK,JSON.stringify(j));}catch(e){} if(novo&&V) render(); }catch(e){}
 }
+/* ---------- mesmo provento vindo de fontes diferentes ----------
+   O Relatório Consolidado da B3 arredonda o valor por cota (0,08 em vez de 0,083); a Movimentação traz o valor exato;
+   a brapi pode trazer o mesmo evento com outra data. Tudo isso é o MESMO provento. */
+const famProv=l=>{l=String(l||"").toUpperCase(); return /JCP|JUROS/.test(l)?"JCP":/AMORT/.test(l)?"AMORT":"REND";};
+const casasDec=v=>{const t=String(+v); return t.includes(".")?t.split(".")[1].length:0;};
+function mesmoProv(a,b,dias){
+  if(a.tk!==b.tk||famProv(a.label)!==famProv(b.label)) return false;
+  const da=a.pay||a.com||a.ex, db=b.pay||b.com||b.ex; if(!da||!db) return false;
+  if(Math.abs(new Date(da)-new Date(db))/864e5>(dias==null?3:dias)) return false;
+  const qa=a.qtdFix||a.qtd, qb=b.qtdFix||b.qtd; if(qa&&qb&&Math.abs(qa-qb)>1e-6) return false;
+  const ra=+a.rate, rb=+b.rate; return Math.abs(ra-rb)<=Math.max(0.0051,0.03*Math.max(ra,rb));
+}
+/* limpa duplicatas já gravadas: fica o registro com o valor por cota mais preciso */
+function limpaProvDup(){
+  const L=V.provMan||[], fora=new Set();
+  for(let i=0;i<L.length;i++){ if(fora.has(L[i].id)) continue;
+    for(let j=i+1;j<L.length;j++){ if(fora.has(L[j].id)||!mesmoProv(L[i],L[j])) continue;
+      const [fica,sai]=casasDec(L[j].rate)>casasDec(L[i].rate)?[L[j],L[i]]:[L[i],L[j]];
+      if(!fica.qtdFix&&sai.qtdFix) fica.qtdFix=sai.qtdFix;
+      fora.add(sai.id); if(sai===L[i]) break; } }
+  if(!fora.size) return 0;
+  marcaDel([...fora]); V.provMan=L.filter(d=>!fora.has(d.id)); return fora.size;
+}
 function mk(tk){
   const m=V.mkt[tk]||{}, man=(V.provMan||[]).filter(d=>d.tk===tk);
   const seen=new Set(), divs=[];
-  const pays=new Set(man.map(d=>d.pay+"|"+(+d.rate).toFixed(4)));
-  [...man,...(m.divs||[]).filter(d=>!pays.has(d.pay+"|"+(+d.rate).toFixed(4)))].forEach(d=>{const k=divKey(d); if(!seen.has(k)){seen.add(k); divs.push(d);}});
+  [...man,...(m.divs||[]).filter(d=>!man.some(x=>mesmoProv(x,{...d,tk,qtdFix:null},7)))].forEach(d=>{const k=divKey(d); if(!seen.has(k)){seen.add(k); divs.push(d);}});
   const d12=isoOf(Date.now()-365*864e5), ult12=divs.filter(d=>(d.com||d.ex)>=d12);
   let s12=ult12.reduce((a,d)=>a+d.rate,0), dySrc="proventos";
   const out={...m,divs};
@@ -3759,14 +3783,14 @@ async function lerArquivosB3(files){
       if(H.includes("data do negocio")){ /* Negociação */
         const iD=col(H,"data do negocio"),iT=col(H,"tipo de movimentacao"),iM=col(H,"mercado"),iC=col(H,"codigo de negociacao"),iQ=col(H,"quantidade"),iP=col(H,"preco");
         let n=0; body.forEach(r=>{ if(/opcao|termo|futuro/.test(nrm(r[iM]))) return; const tk=tkB3(r[iC]), q=numB3(r[iQ]), pr=numB3(r[iP]), d=dataB3(r[iD]);
-          if(!tk||!(q>0)||!(pr>=0)||!d) return; P.trades.push({tk,tipo:/venda/.test(nrm(r[iT]))?"V":"C",data:d,qtd:q,preco:pr}); n++; });
+          if(!tk||!(q>0)||!(pr>=0)||!d) return; P.trades.push({tk,tipo:/venda/.test(nrm(r[iT]))?"V":"C",data:d,qtd:q,preco:pr,arq:f.name}); n++; });
         tipos.push(n+" negociações");
       } else if(H.includes("entrada/saida")){ /* Movimentação */
         const iES=col(H,"entrada/saida"),iD=col(H,"data"),iM=col(H,"movimentacao"),iPr=col(H,"produto"),iQ=col(H,"quantidade"),iU=col(H,"preco unitario"),iV=col(H,"valor da operacao");
         let np=0, ne=0; body.forEach(r=>{ const mv=nrm(r[iM]), cr=/credito/.test(nrm(r[iES])), tk=tkB3(r[iPr]), d=dataB3(r[iD]), q=numB3(r[iQ]);
           if(!tk||!d) return;
           if(cr&&/^(rendimento|dividendo|juros sobre capital|amortizacao)/.test(mv)){ let u=numB3(r[iU]); const v=numB3(r[iV]); if(!(u>0)&&v>0&&q>0) u=v/q; if(u>0&&q>0){P.provs.push({tk,label:labelProv(mv),pay:d,rate:u,qtd:q}); np++;} }
-          else if(cr&&/bonificacao|desdobr/.test(mv)&&q>0&&!/leilao/.test(mv)){ const u=numB3(r[iU]); P.eventos.push({tk,data:d,qtd:q,preco:u>0?u:0,mov:r[iM]}); ne++; }
+          else if(cr&&/bonificacao|desdobr/.test(mv)&&q>0&&!/leilao/.test(mv)){ const u=numB3(r[iU]); P.eventos.push({tk,data:d,qtd:q,preco:u>0?u:0,mov:r[iM],arq:f.name}); ne++; }
           else if(/grupamento/.test(mv)) P.avisos.push("Grupamento em "+tk+" ("+brDate(d)+"): confira a quantidade depois de importar.");
         });
         tipos.push(np+" proventos"+(ne?", "+ne+" eventos (bonificação/desdobro)":""));
@@ -3790,10 +3814,16 @@ async function lerArquivosB3(files){
     if(posArq&&(!P.pos||posArq.data>P.pos.data)) P.pos=posArq;
     P.lidos.push({nome:f.name,tipos:tipos.length?tipos.join(", "):"nada reconhecido"});
   }
+  /* extratos com períodos sobrepostos: a mesma operação aparece em mais de um arquivo. Dentro de um arquivo, linhas iguais são
+     operações diferentes (duas compras iguais no mesmo dia); entre arquivos, fica o maior número de repetições de cada uma. */
+  const unicos=lista=>{const porArq={}; lista.forEach(t=>{const k=t.data+"|"+t.tk+"|"+(t.tipo||"C")+"|"+t.qtd+"|"+(+t.preco).toFixed(4); (porArq[k]=porArq[k]||{})[t.arq]=((porArq[k]||{})[t.arq]||[]).concat([t]);});
+    const out=[]; Object.values(porArq).forEach(m=>{const maior=Object.values(m).sort((a,b)=>b.length-a.length)[0]; maior.forEach(t=>{const c={...t}; delete c.arq; out.push(c);});}); return out;};
+  const antes=P.trades.length; P.trades=unicos(P.trades); P.eventos=unicos(P.eventos);
+  if(antes>P.trades.length) P.avisos.push((antes-P.trades.length)+" operação(ões) apareciam em mais de um extrato e foram contadas uma vez só.");
   P.trades.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
   /* o mesmo provento aparece no consolidado (valor arredondado) e na movimentação: fica o mais preciso */
   const dec=v=>{const t=String(v); return t.includes(".")?t.split(".")[1].length:0;}; const uniq=[];
-  P.provs.forEach(d=>{const o=uniq.find(x=>x.tk===d.tk&&x.pay===d.pay&&x.label===d.label&&Math.abs(x.qtd-d.qtd)<1e-9&&Math.abs(x.rate-d.rate)<=0.0051);
+  P.provs.forEach(d=>{const o=uniq.find(x=>mesmoProv({...x,qtdFix:x.qtd},{...d,qtdFix:d.qtd}));
     if(!o) uniq.push({...d}); else if(dec(d.rate)>dec(o.rate)) o.rate=d.rate;});
   P.provs=uniq;
   return P;
@@ -3836,10 +3866,10 @@ function importarB3(){
   (ov,close)=>{
     let P=null, plan=null; const res=ov.querySelector("#bRes"), ok=ov.querySelector("#bOk");
     const desenha=()=>{
-      const sub=ov.querySelector("#bSub")?ov.querySelector("#bSub").checked:(!V.lanc.length||!!P.pos);
+      const sub=ov.querySelector("#bSub")?ov.querySelector("#bSub").checked:!V.lanc.length; /* com carteira cadastrada, o padrão é sempre acrescentar */
       plan=planoB3(P,sub);
-      const chP=d=>d.tk+"|"+d.pay+"|"+(+d.rate).toFixed(6), temP=new Set(sub?[]:V.provMan.map(chP));
-      const provNovos=P.provs.filter(d=>!temP.has(chP(d))).length, provDup=P.provs.length-provNovos;
+      const base=sub?[]:V.provMan, comoMan=d=>({tk:d.tk,label:d.label,pay:d.pay,rate:d.rate,qtdFix:d.qtd});
+      const provNovos=P.provs.filter(d=>!base.some(x=>mesmoProv(x,comoMan(d)))).length, provDup=P.provs.length-provNovos;
       res.innerHTML=`<div class="banner info" style="margin:0 0 10px;display:block">${P.lidos.map(l=>`<b>${esc(l.nome)}</b>: ${esc(l.tipos)}`).join("<br>")}</div>
         <label class="chk" style="margin:0 0 10px"><input type="checkbox" id="bSub" ${sub?"checked":""}> Substituir os lançamentos e proventos atuais (use com o extrato completo e o consolidado mensal)</label>
         ${!sub&&V.lanc.length?`<p class="mut" style="margin:0 0 8px">Modo <b>acrescentar</b>: só entra o que ainda não está no app; o que já existe é mantido.</p>`:""}
@@ -3866,8 +3896,12 @@ function importarB3(){
         return {id:uid(),tk:x.tk,tipo:"C",data:x.data,qtd:x.qtd,preco:+preco.toFixed(6),taxa:0,obs:"Saldo anterior ao extrato da B3"}; });
       if(sub){marcaDel([...V.lanc,...V.provMan].map(x=>x.id)); V.lanc=[]; V.provMan=[];}
       [...iniL,...plan.novos.map(t=>({id:uid(),tk:t.tk,tipo:t.tipo,data:t.data,qtd:t.qtd,preco:t.preco,taxa:0,obs:t.evt||""}))].forEach(l=>V.lanc.push(l));
-      const hp=new Set(V.provMan.map(d=>d.tk+"|"+d.pay+"|"+(+d.rate).toFixed(6))); let np=0;
-      P.provs.forEach(d=>{const k=d.tk+"|"+d.pay+"|"+(+d.rate).toFixed(6); if(hp.has(k)) return; hp.add(k); V.provMan.push({id:uid(),tk:d.tk,label:d.label,com:d.pay,pay:d.pay,rate:d.rate,qtdFix:d.qtd}); np++;});
+      let np=0;
+      P.provs.forEach(d=>{const n={id:uid(),tk:d.tk,label:d.label,com:d.pay,pay:d.pay,rate:d.rate,qtdFix:d.qtd};
+        const ja=V.provMan.find(x=>mesmoProv(x,n));
+        if(ja){ if(casasDec(n.rate)>casasDec(ja.rate)) ja.rate=n.rate; if(ja.pay>todayISO()&&n.pay<=todayISO()){ja.pay=n.pay;} return; } /* já existe: só melhora a precisão */
+        V.provMan.push(n); np++;});
+      limpaProvDup();
       P.rf.forEach(r=>{ if(!V.lanc.some(l=>l.tk===r.tk)) V.lanc.push({id:uid(),tk:r.tk,tipo:"C",data:r.data,qtd:1,preco:r.aplicado,taxa:0}); const a=ativo(r.tk); a.cls="Renda fixa"; a.manual=r.valor; a.nome=r.nome; });
       if(P.pos) Object.entries(P.pos.cls).forEach(([tk,c])=>{ativo(tk).cls=c;});
       V.lanc.forEach(l=>ativo(l.tk));
