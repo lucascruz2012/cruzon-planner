@@ -2569,7 +2569,7 @@ async function deriveKey(pass,saltB64,iter){
   const km=await SUB.importKey("raw",ENC.encode(pass),{name:"PBKDF2"},false,["deriveKey"]);
   return SUB.deriveKey({name:"PBKDF2",salt:ub64(saltB64),iterations:iter||ITER,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
-const APP_VER="2026-11-30a";
+const APP_VER="2026-12-01a";
 async function seal(obj,key){ /* campos que começam com "_" (pendências, avisos) são deste aparelho e não vão para a nuvem */
   const o=obj&&obj.perfil?Object.fromEntries(Object.entries(obj).filter(([k])=>k[0]!=="_")):obj;
   const iv=rnd(12);const ct=await SUB.encrypt({name:"AES-GCM",iv},key,ENC.encode(JSON.stringify(o)));return{iv:b64(iv),ct:b64(ct)};}
@@ -3022,7 +3022,9 @@ function mk(tk){
   }
   out.div12=s12; out.dySrc=dySrc; out.dy12=m.price&&s12?s12/m.price:(m.price?0:null);
   const mx=MAX52&&MAX52.ativos&&MAX52.ativos[tk];
-  if(mx){ out.high52=Math.max(out.high52||0,mx[0])||null; if(!out.low52) out.low52=mx[1]; }
+  if(mx){ /* a máxima da cotação ao vivo pode vir sem ajuste de desdobramento: muito acima da ajustada, vale a ajustada */
+    out.high52=(out.high52&&out.high52<=mx[0]*1.3)?Math.max(out.high52,mx[0]):mx[0]; if(!out.low52||out.low52<mx[1]*0.5) out.low52=mx[1]; if(mx[2]!=null) out.r12=mx[2]; }
+  if(cls==="ETF"&&!(s12>0)){ out.dy12=null; out.div12=null; } /* ETF que não pagou proventos: DY não se aplica (muitos reinvestem) */
   if(cls==="Ação"){
     const c=indCVM(tk,m.price);
     if(c){ ["pl","pvp","roe","margem","divEbitda","liq","vpa","eps"].forEach(k=>{ if(c[k]!=null) out[k]=c[k]; else if(k!=="vpa"&&k!=="eps") out[k]=out[k]??null; });
@@ -3420,8 +3422,29 @@ function provChart(m){const d=provMensal(m,3); if(!d.some(x=>x.v||x.v2)) return 
 let PERFIS=null, PERFIS_P=null;
 function carregaPerfis(){ if(PERFIS) return Promise.resolve(PERFIS); if(PERFIS_P) return PERFIS_P;
   PERFIS_P=fetch("dados/perfis.json",{cache:"no-cache"}).then(r=>{if(!r.ok) throw new Error("HTTP "+r.status); return r.json();}).then(j=>PERFIS=j).finally(()=>{PERFIS_P=null;}); return PERFIS_P; }
-const temConheca=tk=>["Ação","FII"].includes(ativo(tk).cls);
-const conhecaBtn=tk=>temConheca(tk)?`<button type="button" class="conhecabtn" data-conheca="${esc(tk)}">${ic3d(ativo(tk).cls==="FII"?"condominio":"grafico",18)}${ativo(tk).cls==="FII"?"Conheça o fundo":"Conheça a empresa"}</button>`:"";
+const temConheca=tk=>["Ação","FII","ETF"].includes(ativo(tk).cls);
+const CONHECA_T={"Ação":["grafico","Conheça a empresa"],"FII":["condominio","Conheça o fundo"],"ETF":["moedas","Conheça o ETF"]};
+const conhecaBtn=tk=>temConheca(tk)?`<button type="button" class="conhecabtn" data-conheca="${esc(tk)}">${ic3d(CONHECA_T[ativo(tk).cls][0],18)}${CONHECA_T[ativo(tk).cls][1]}</button>`:"";
+/* índice acompanhado pelo ETF, reconhecido pelo nome registrado na CVM */
+const INDICES=[
+  [/CRYPTO|CRIPTO|BITCOIN|BTC|ETHER|ETH\b|SOLANA|DEFI|WEB3|BLOCKCHAIN/, "Criptoativos","Acompanha um índice de criptoativos (bitcoin, ethereum e outros). Oscila muito mais que a bolsa.","cripto"],
+  [/S&P ?500|SP500/, "S&P 500","As 500 maiores empresas listadas nos Estados Unidos (Apple, Microsoft, Nvidia, Amazon e outras). Exposição à bolsa americana.","eua"],
+  [/NASDAQ[ -]?100/, "Nasdaq-100","As 100 maiores empresas não financeiras da bolsa Nasdaq, concentradas em tecnologia.","eua"],
+  [/OURO|GOLD/, "Ouro","Acompanha o preço do ouro, cotado em dólar.","eua"],
+  [/SMALL ?CAP/, "Small Cap (SMLL)","Empresas brasileiras de menor valor de mercado listadas na B3.","br"],
+  [/IDIV|DIVIDEND/, "Dividendos (IDIV)","Empresas brasileiras que mais pagam dividendos e juros sobre capital próprio.","br"],
+  [/IMA-?B 5\+|IMAB5\+|B5P2|5\+/, "IMA-B 5+","Títulos do Tesouro atrelados à inflação (IPCA) com vencimento acima de 5 anos.","rf"],
+  [/IMA-?B 5|B5MB|IB5M/, "IMA-B 5","Títulos do Tesouro atrelados à inflação (IPCA) com vencimento de até 5 anos.","rf"],
+  [/IMA-?B/, "IMA-B","Títulos do Tesouro atrelados à inflação (Tesouro IPCA+).","rf"],
+  [/IRF-?M/, "IRF-M","Títulos prefixados do Tesouro (Tesouro Prefixado).","rf"],
+  [/LFT|SELIC|DI\b|CDI/, "Selic/CDI","Títulos pós-fixados atrelados à Selic (Tesouro Selic).","rf"],
+  [/IBOVESPA|IBOV|BOVA|BOVV|BOVX|XBOV|BOVB/, "Ibovespa","As ações mais negociadas da B3 (Petrobras, Vale, Itaú e outras). Representa a bolsa brasileira.","br"],
+  [/IBRX|BRAX|PIBB|IBRX-?50/, "IBrX","As ações mais negociadas da B3 em um grupo mais amplo que o Ibovespa.","br"],
+  [/CHINA|XINA/, "China","Empresas chinesas.","int"],
+  [/ACWI|WORLD|MUNDO|GLOBAL/, "Ações globais","Empresas de vários países, desenvolvidos e emergentes.","int"],
+  [/EURO/, "Europa","Grandes empresas europeias.","int"],
+  [/DOLAR|USD/, "Dólar","Acompanha a variação do dólar.","eua"]];
+const indiceEtf=n=>{n=String(n||"").toUpperCase(); return INDICES.find(([r])=>r.test(n))||null;};
 const mapaUrl=end=>"https://maps.google.com/maps?q="+encodeURIComponent(end+", Brasil")+"&t=k&z=17&output=embed";
 const tipoFii=f=>{const c=f.comp||{}, papel=(c.cri||0)+(c.lci||0);
   if(papel>=.5) return ["papel","Fundo de papel","Investe principalmente em <b>títulos de dívida do setor imobiliário</b> (CRI e LCI). Na prática, empresta dinheiro a incorporadoras, construtoras e empresas e recebe <b>juros</b>, em geral corrigidos pelo IPCA ou pelo CDI. Não é dono dos imóveis: o risco principal é o de <b>atraso ou calote dos devedores</b>, reduzido pelas garantias de cada operação."];
@@ -3430,16 +3453,22 @@ const tipoFii=f=>{const c=f.comp||{}, papel=(c.cri||0)+(c.lci||0);
   return ["hibrido","Fundo híbrido","Combina <b>imóveis</b>, <b>títulos de dívida imobiliária</b> e <b>cotas de outros fundos</b>. A renda vem de aluguéis, juros e rendimentos dessas cotas."];};
 const COMP_L=[["imoveis","Imóveis","#2a78d6"],["cri","CRI/CRA (dívida)","#eda100"],["lci","LCI/LCA","#e87ba4"],["fii","Cotas de FIIs","#6250d6"],["acoes","Ações e SPEs","#eb6834"],["caixa","Caixa e renda fixa","#1baf7a"],["outros","Outros","#8a99a6"]];
 function conheca(tk){
-  const a=ativo(tk), fii=a.cls==="FII", m=mk(tk);
-  const close=modal(`<div class="mh"><div class="tk" style="font-size:18px">${m.logo?`<img src="${esc(m.logo)}" alt="" onerror="this.remove()">`:""}<span class="ph" style="--cc:${clsColor(a.cls)}">${esc(tk.slice(0,4))}</span><div>${esc(tk)}<small>${fii?"Conheça o fundo":"Conheça a empresa"}</small></div></div><button class="x" data-close aria-label="Fechar">×</button></div>
+  const a=ativo(tk), fii=a.cls==="FII", etf=a.cls==="ETF", m=mk(tk);
+  const close=modal(`<div class="mh"><div class="tk" style="font-size:18px">${m.logo?`<img src="${esc(m.logo)}" alt="" onerror="this.remove()">`:""}<span class="ph" style="--cc:${clsColor(a.cls)}">${esc(tk.slice(0,4))}</span><div>${esc(tk)}<small>${CONHECA_T[a.cls]?CONHECA_T[a.cls][1]:"Conheça"}</small></div></div><button class="x" data-close aria-label="Fechar">×</button></div>
     <div id="cnBox"><div class="empty" style="padding:30px">Carregando…</div></div>`,(ov)=>{
     carregaPerfis().then(P=>{
-      const box=ov.querySelector("#cnBox"); const d=(fii?P.fiis:P.acoes)||{}; const f=d[tk];
+      const box=ov.querySelector("#cnBox"); const d=(fii?P.fiis:etf?P.etfs:P.acoes)||{}; const f=d[tk];
       if(!f){ box.innerHTML=`<div class="empty">${ic3d("info",40)}Ainda não há informações públicas reunidas para <b>${esc(tk)}</b>.</div>`; return; }
       const info=(l,v)=>v?`<div><small>${l}</small><b>${v}</b></div>`:"";
       const site=f.site?`<a href="${esc(f.site)}" target="_blank" rel="noopener">${esc(f.site.replace(/^https?:\/\//,"").replace(/\/$/,"").slice(0,40))}</a>`:"";
       let h="";
-      if(!fii){
+      if(etf){
+        const ix=indiceEtf(f.nome), trn=/\bTRN\b|TOTAL RETURN/i.test(f.nome);
+        h+=`<div class="cn-tipo tijolo">${ic3d("grafico",34)}<div><b>ETF: fundo de índice</b><p>Um ETF compra de uma vez todos os ativos de um <b>índice</b> e é negociado na bolsa como uma ação. Com uma cota você tem um pedaço de cada ativo do índice, com taxa em geral baixa e sem precisar escolher papel por papel.</p></div></div>`;
+        if(ix) h+=`<h4 class="cn-h">Índice acompanhado: ${esc(ix[1])}</h4><p class="cn-p">${esc(ix[2])}${ix[3]==="eua"||ix[3]==="int"?" A cotação no Brasil também sobe e desce com o <b>dólar</b>.":""}${ix[3]==="rf"?" É um ETF de <b>renda fixa</b>.":""}</p>`;
+        h+=`<h4 class="cn-h">Proventos</h4><p class="cn-p">${trn?"O nome traz <b>TRN</b> (<i>total return net</i>): os dividendos das empresas do índice são <b>reinvestidos</b> no próprio fundo, e não pagos a você. O ganho aparece na valorização da cota.":m.div12?"Este ETF pagou proventos nos últimos 12 meses ("+money(m.div12)+" por cota).":"Não há proventos pagos por este ETF registrados nos últimos 12 meses: em geral os rendimentos ficam no fundo e aparecem na cotação."}</p>`;
+        h+=`<div class="cn-info">${info("Nome na CVM",esc(f.nome))}${info("CNPJ",esc(f.cnpj))}${info("Patrimônio",f.pl?money0(f.pl)+(f.plData?` <span class="mut">(${brDate(f.plData)})</span>`:""):"")}${info("Gestora",esc(f.gestor))}${info("Administrador",esc(f.adm))}${info("Custodiante",esc(f.custodiante))}${info("Constituído em",esc(f.desde))}${info("Variação da cota em 12 meses",m.r12!=null?spct(m.r12):"")}</div>`;
+      } else if(!fii){
         const fotos=(f.fotos||[]);
         const fotosOk=fotos.filter(x=>x&&x.url&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(x.url));
         if(fotosOk.length) h+=`<div class="cn-fotos">${fotosOk.map(x=>`<figure><img src="${esc(x.url)}" alt="${esc(String(x.nome||"").replace(/\.[a-z]+$/i,"").replace(/_/g," "))}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()"><figcaption><a href="${esc(x.pag||"https://commons.wikimedia.org/")}" target="_blank" rel="noopener">Foto${x.autor?": "+esc(x.autor):""}${x.lic?" · "+esc(x.lic):""} · Wikimedia Commons</a></figcaption></figure>`).join("")}</div>`;
@@ -3461,7 +3490,7 @@ function conheca(tk){
         } else if(tp==="papel") h+=`<p class="cn-p mut">Por ser um fundo de papel, não há imóveis próprios para mostrar no mapa: os ativos são títulos de dívida.</p>`;
         h+=`<div class="cn-info">${info("Nome",esc(f.nome))}${info("Segmento",esc(f.seg))}${info("Mandato",esc(f.mandato))}${info("Gestão",esc(f.gestao))}${info("Administrador",esc(f.adm))}${info("Em funcionamento desde",esc(f.desde))}${info("Site",site)}</div>`;
       }
-      h+=`<p class="cn-src" style="margin-top:12px">Fontes públicas: ${fii?"informes da CVM":"CVM (formulário cadastral), Wikidata e Wikipédia"}${fii?"":"; fotos da Wikimedia Commons, de uso livre"}. Atualizado em ${new Date(P.gerado).toLocaleDateString("pt-BR")}.</p>`;
+      h+=`<p class="cn-src" style="margin-top:12px">Fontes públicas: ${fii?"informes da CVM":etf?"cadastro de fundos da CVM e lista de ativos da brapi; variação da cota: Yahoo Finance":"CVM (formulário cadastral), Wikidata e Wikipédia"}${fii||etf?"":"; fotos da Wikimedia Commons, de uso livre"}. Atualizado em ${new Date(P.gerado).toLocaleDateString("pt-BR")}.</p>`;
       box.innerHTML=h; bindTips(box);
       box.querySelectorAll("[data-im]").forEach(b=>b.addEventListener("click",()=>{const x=(f.imoveis||[])[+b.dataset.im]; box.querySelector("#cnMap").src=mapaUrl(x.end);
         box.querySelector("#cnMapT").innerHTML=`Vista aérea: <b>${esc(x.nome)}</b> · imagem de satélite do Google Maps pelo endereço informado à CVM.`;
@@ -3516,6 +3545,7 @@ function vSaude(){
   const ind=(p)=>{const m=mk(p.tk), a=ativo(p.tk);
     if(a.cls==="FII"){const vp=a.vp||m.vpa; return [["Cotação",money(m.price)],["DY 12m",pct(m.dy12)],["P/VP",vp&&m.price?n2(m.price/vp):(m.pvp?n2(m.pvp):"—")],["Último rend.",money((m.divs||[]).slice().sort((x,y)=>(y.com||"")<(x.com||"")?-1:1)[0]?.rate)]];}
     if(!isListed(a.cls)) return [["Valor",money(p.valor)],["Investido",money(p.custo)],["Resultado",spct(p.ganhoPct)],["Peso",pct(p.peso,1)]];
+    if(a.cls==="ETF") return [["Cotação",money(m.price)],["Variação 12m",m.r12!=null?spct(m.r12):"—"],["Máx. 52s",money(m.high52)],["Peso",pct(p.peso,1)]];
     return [["P/L",n2(m.pl)],["P/VP",n2(m.pvp)],["ROE",pct(m.roe,1)],["DY 12m",pct(m.dy12)]];};
   return `<div class="pghead"><div><h2>Saúde da carteira</h2><p>Semáforo por ativo com base em indicadores e limites que você define em <b>Ajustes</b>.</p></div>
     <div class="seg" id="fsau">${[["todos","Todos ("+S.length+")"],["r",orb("r",15)+"Risco ("+cnt("r")+")"],["y",orb("y",15)+"Atenção ("+cnt("y")+")"],["g",orb("g",15)+"Saudável ("+cnt("g")+")"]].map(([k,t])=>`<button aria-pressed="${FSAU===k}" data-k="${k}">${t}</button>`).join("")}</div></div>${avisos()}
@@ -4026,6 +4056,7 @@ function detalhe(tk){
   const si=fii?`https://statusinvest.com.br/fundos-imobiliarios/${slug}`:`https://statusinvest.com.br/acoes/${slug}`;
   const cell=(l,v)=>`<div>${l}<b>${v}</b></div>`;
   const ind=fii?[cell("Cotação",money(m.price)),cell("DY 12m",pct(m.dy12)),cell("P/VP",(a.vp||m.vpa)&&m.price?n2(m.price/(a.vp||m.vpa)):n2(m.pvp)),cell("Rend. 12m/cota",money(m.div12)),cell("Mín. 52s",money(m.low52)),cell("Máx. 52s",money(m.high52)),cell("Var. dia",spct(m.chg!=null?m.chg/100:null)),cell("Peso",pct(p.peso,1))]
+    :a.cls==="ETF"?[cell("Cotação",money(m.price)),cell("Var. dia",spct(m.chg!=null?m.chg/100:null)),cell("Variação 12m",m.r12!=null?spct(m.r12):"—"),cell("Mín. 52s",money(m.low52)),cell("Máx. 52s",money(m.high52)),cell("Proventos 12m/cota",m.div12?money(m.div12):"—"),cell("DY 12m",m.dy12!=null?pct(m.dy12):"—"),cell("Peso",pct(p.peso,1))]
     :isListed(a.cls)?[cell("Cotação",money(m.price)),cell("P/L",n2(m.pl)),cell("P/VP",n2(m.pvp)),cell("ROE",pct(m.roe,1)),cell("Margem líq.",pct(m.margem,1)),cell("Dív.líq/EBITDA",m.divEbitda!=null?n2(m.divEbitda)+"x":"—"),cell("DY 12m",pct(m.dy12)),cell("Liq. corrente",n2(m.liq)),cell("LPA",money(m.eps)),cell("Payout",m.payout!=null?pct(m.payout,0):"—"),cell("Mín. 52s",money(m.low52)),cell("Máx. 52s",money(m.high52)),cell("Peso",pct(p.peso,1))]:[];
   const provs=proventosDe(tk).sort((x,y)=>(y.pay||y.com)<(x.pay||x.com)?-1:1).slice(0,12);
   const lan=V.lanc.filter(l=>l.tk===tk).sort((x,y)=>y.data<x.data?-1:1);
