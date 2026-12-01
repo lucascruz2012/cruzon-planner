@@ -4,6 +4,7 @@ Ações (por ticker):
   - CVM, FCA: nome, setor, descrição da atividade, site e endereço da sede (para a vista aérea no mapa).
   - Wikidata: liga o ticker da B3 ao artigo da Wikipédia em português.
   - Wikipédia (pt): resumo do artigo e fotos do artigo (Wikimedia Commons, licenças livres).
+ETFs (por ticker): lista da brapi + cadastro de fundos da CVM (patrimônio, gestor, administrador, início).
 FIIs e Fiagros (por ticker):
   - CVM, informe trimestral: segmento, mandato, administrador, site e imóveis (nome, endereço, área, vacância).
   - CVM, informe mensal: composição da carteira (imóveis, CRI/CRA, LCI/LCA, cotas de outros FIIs, caixa).
@@ -263,6 +264,54 @@ def fiis():
     return res
 
 
+
+# ---------------------------------------------------------------- ETFs
+def chave_nome(t):
+    import unicodedata
+    t = unicodedata.normalize("NFD", (t or "").upper())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"[^A-Z0-9]", "", t)
+
+
+def etfs():
+    """ETFs (fundos de índice): lista da brapi (tipo 'etf') ligada ao cadastro de fundos da CVM pelo nome."""
+    lista, pagina = {}, 1
+    while True:
+        b = baixa(f"https://brapi.dev/api/quote/list?limit=2000&page={pagina}")
+        if not b:
+            break
+        j = json.loads(b)
+        for x in j.get("stocks") or []:
+            if (x.get("subType") or "").lower() == "etf" and x.get("stock"):
+                lista[x["stock"].upper()] = x.get("name") or ""
+        if not j.get("totalPages") or pagina >= j["totalPages"]:
+            break
+        pagina += 1
+        time.sleep(1)
+    z = zip_cvm(CVM + "/FI/CAD/DADOS/registro_fundo_classe.zip")
+    if not z or not lista:
+        return {}
+    fundos = {r["ID_Registro_Fundo"]: r for r in linhas(z, "registro_fundo.csv")}
+    classes = {}
+    for r in linhas(z, "registro_classe.csv"):
+        if "INDICE" in chave_nome(r.get("Denominacao_Social")) and "Cancelad" not in (r.get("Situacao") or ""):
+            classes.setdefault(chave_nome(r["Denominacao_Social"]), r)
+    res = {}
+    for tk, nome in lista.items():
+        c = classes.get(chave_nome(nome))
+        if not c:
+            continue
+        f = fundos.get(c["ID_Registro_Fundo"], {})
+        cnpj = re.sub(r"\D", "", c.get("CNPJ_Classe") or "")
+        res[tk] = {"t": "etf", "nome": (c.get("Denominacao_Social") or "").strip(),
+                   "cnpj": f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}" if len(cnpj) == 14 else "",
+                   "desde": min(x for x in [(f.get("Data_Constituicao") or "")[:4], (f.get("Data_Registro") or "")[:4], (c.get("Data_Constituicao") or "")[:4]] if x) if (f or c.get("Data_Constituicao")) else "",
+                   "pl": round(num(c.get("Patrimonio_Liquido"))) or None, "plData": (c.get("Data_Patrimonio_Liquido") or "")[:10],
+                   "gestor": (f.get("Gestor") or "").strip(), "adm": (f.get("Administrador") or "").strip(),
+                   "custodiante": (c.get("Custodiante") or "").strip()}
+    return res
+
+
 def main():
     out = {"fonte": "CVM (FCA, informes de FII), Wikidata e Wikipédia (fotos: Wikimedia Commons, licenças livres).",
            "gerado": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")}
@@ -281,10 +330,11 @@ def main():
     except Exception:
         pass
     out["acoes"], out["fiis"] = a, f
+    out["etfs"] = etfs()
     with open(SAIDA, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     print(f"{len(a)} ações ({sum(1 for v in a.values() if v.get('wiki'))} com Wikipédia) e {len(f)} fundos "
-          f"({sum(1 for v in f.values() if v.get('imoveis'))} com imóveis) gravados em {SAIDA}")
+          f"({sum(1 for v in f.values() if v.get('imoveis'))} com imóveis) e {len(out['etfs'])} ETFs gravados em {SAIDA}")
 
 
 if __name__ == "__main__":
