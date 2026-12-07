@@ -1,7 +1,7 @@
 /* CruzOn Time — guarda o aplicativo no aparelho para abrir sem internet.
    A página tenta a internet primeiro (nunca fica numa versão velha);
    ícones vêm do cache. Os registros de ponto ficam no localStorage, não aqui. */
-const VERSAO = "cruzon-time-2026-12-07";
+const VERSAO = "cruzon-time-2026-12-07b";
 const ESTATICOS = ["./", "./index.html", "./manifest.webmanifest", "./icone.svg",
   "./icone-192.png", "./icone-512.png", "./icone-apple.png", "./icone-mascara.png"];
 

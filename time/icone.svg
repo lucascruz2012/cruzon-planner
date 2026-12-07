@@ -4,7 +4,7 @@
       <stop offset="0" stop-color="#17405f"/><stop offset=".6" stop-color="#0C1F2B"/><stop offset="1" stop-color="#081620"/>
     </linearGradient>
     <linearGradient id="arc" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#2a78d6"/>
+      <stop offset="0" stop-color="#39E875"/><stop offset="1" stop-color="#00C853"/>
     </linearGradient>
     <linearGradient id="ok" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#4fe0a6"/><stop offset="1" stop-color="#0e9a68"/>
@@ -27,6 +27,6 @@
   </g>
   <circle cx="246" cy="256" r="16" fill="#ffffff"/>
   <!-- selo de ponto registrado -->
-  <circle cx="378" cy="378" r="74" fill="url(#ok)" stroke="#0C1F2B" stroke-width="16"/>
-  <path d="M344 380l24 24 46-50" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="378" cy="378" r="74" fill="#ffffff" stroke="#0C1F2B" stroke-width="16"/>
+  <path d="M344 380l24 24 46-50" fill="none" stroke="#1E7A4E" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
