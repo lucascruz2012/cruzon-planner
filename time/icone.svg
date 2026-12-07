@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17405f"/><stop offset=".6" stop-color="#0C1F2B"/><stop offset="1" stop-color="#081620"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#2a78d6"/>
+    </linearGradient>
+    <linearGradient id="ok" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4fe0a6"/><stop offset="1" stop-color="#0e9a68"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- trilho e arco de progresso (jornada) -->
+  <circle cx="246" cy="256" r="150" fill="none" stroke="#ffffff" stroke-opacity=".10" stroke-width="34"/>
+  <circle cx="246" cy="256" r="150" fill="none" stroke="url(#arc)" stroke-width="34" stroke-linecap="round"
+          stroke-dasharray="942.5" stroke-dashoffset="250" transform="rotate(-90 246 256)"/>
+  <!-- marcas das horas -->
+  <g stroke="#ffffff" stroke-opacity=".55" stroke-width="10" stroke-linecap="round">
+    <line x1="246" y1="146" x2="246" y2="164"/><line x1="356" y1="256" x2="338" y2="256"/>
+    <line x1="246" y1="366" x2="246" y2="348"/><line x1="136" y1="256" x2="154" y2="256"/>
+  </g>
+  <!-- ponteiros -->
+  <g stroke="#ffffff" stroke-linecap="round">
+    <line x1="246" y1="256" x2="246" y2="184" stroke-width="20"/>
+    <line x1="246" y1="256" x2="300" y2="292" stroke-width="20"/>
+  </g>
+  <circle cx="246" cy="256" r="16" fill="#ffffff"/>
+  <!-- selo de ponto registrado -->
+  <circle cx="378" cy="378" r="74" fill="url(#ok)" stroke="#0C1F2B" stroke-width="16"/>
+  <path d="M344 380l24 24 46-50" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

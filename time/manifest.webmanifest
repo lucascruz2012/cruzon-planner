@@ -1,0 +1,25 @@
+{
+  "name": "CruzOn Time · Cartão de ponto",
+  "short_name": "CruzOn Time",
+  "description": "Marque seus pontos do dia, justifique as horas extras e acompanhe seu banco de horas.",
+  "id": "/cruzon-planner/time/",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#0C1F2B",
+  "theme_color": "#0C1F2B",
+  "categories": ["productivity", "business"],
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-mascara.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Mês", "url": "./index.html#mes", "icons": [{ "src": "icone-192.png", "sizes": "192x192" }] },
+    { "name": "Banco de horas", "url": "./index.html#banco", "icons": [{ "src": "icone-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CruzOn Time · Cartão de ponto</title>
+<meta name="description" content="CruzOn Time: marque seus pontos do dia, justifique as horas extras e acompanhe o seu banco de horas.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="application-name" content="CruzOn Time">
+<meta name="theme-color" content="#0C1F2B">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CruzOn Time">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+/* ============================== TEMA ============================== */
+:root{
+  color-scheme: light;
+  --bg:#eef2f5; --card:#ffffff; --card-2:#f6f8fa; --ink:#0f1d27; --ink-2:#3b4b57; --muted:#6b7c89;
+  --line:#e1e7ec; --line-2:#cfd8df;
+  --navy:#0C1F2B; --navy-2:#13324a; --brand:#1f63b5; --brand-2:#2a78d6; --brand-soft:#e5effb;
+  --pos:#0e9a68; --pos-soft:#e2f6ee; --neg:#d0493f; --neg-soft:#fcebea; --warn:#c07d05; --warn-soft:#fdf3dc;
+  --shadow:0 1px 2px rgba(15,29,39,.05), 0 6px 20px rgba(15,29,39,.06);
+  --r:18px; --r-sm:12px;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+}
+:root[data-tema="escuro"]{
+  color-scheme: dark;
+  --bg:#071118; --card:#0f1c26; --card-2:#132431; --ink:#e8eff5; --ink-2:#b9c7d2; --muted:#7f96a7;
+  --line:#1c3040; --line-2:#284256; --brand-soft:#13304d;
+  --pos:#34c98f; --pos-soft:#0f2f25; --neg:#f06b60; --neg-soft:#3a1b1a; --warn:#e8a93a; --warn-soft:#3a2c10;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:Inter,"Segoe UI",Roboto,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--ink); font-size:15px; line-height:1.4;
+  -webkit-font-smoothing:antialiased; font-feature-settings:"tnum" 1;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.num{font-variant-numeric:tabular-nums}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .zero{color:var(--muted)}
+[hidden]{display:none!important}
+
+/* ============================== ESTRUTURA ============================== */
+.app{min-height:100%;display:flex;flex-direction:column}
+.topbar{
+  position:sticky;top:0;z-index:20;
+  background:var(--navy);color:#fff;
+  padding:calc(var(--safe-t) + 12px) 18px 12px;
+  display:flex;align-items:center;gap:12px;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em;font-size:17px}
+.brand img{width:30px;height:30px;border-radius:8px}
+.brand small{display:block;font-weight:500;font-size:11.5px;opacity:.65;letter-spacing:0}
+.top-pill{
+  margin-left:auto;display:flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);
+  padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;
+}
+.top-pill b{font-weight:800}
+.top-pill .dot{width:8px;height:8px;border-radius:50%;background:#7f96a7}
+.top-pill.pos .dot{background:#34c98f} .top-pill.neg .dot{background:#f06b60}
+
+main{flex:1;width:100%;max-width:1120px;margin:0 auto;padding:16px 14px calc(96px + var(--safe-b))}
+.view{display:none;animation:fade .22s ease}
+.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  background:color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(4,1fr);
+  padding:6px 6px calc(6px + var(--safe-b));
+}
+.tab{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:6px 0;border-radius:12px;color:var(--muted);font-size:11.5px;font-weight:600;
+}
+.tab svg{width:24px;height:24px}
+.tab.on{color:var(--brand-2)}
+.tab.on .tab-ico{background:var(--brand-soft)}
+.tab-ico{display:grid;place-items:center;width:52px;height:30px;border-radius:999px;transition:background .2s}
+
+/* ============================== CARTÕES ============================== */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px}
+.card + .card{margin-top:14px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.card-h h3{margin:0;font-size:15px;font-weight:700}
+.card-h .sub{font-size:12.5px;color:var(--muted)}
+.link{color:var(--brand-2);font-weight:600;font-size:13.5px;padding:4px 2px}
+.section-t{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 4px 8px}
+
+/* ============================== HOJE ============================== */
+.grid-hoje{display:grid;gap:14px}
+.hero{
+  position:relative;overflow:hidden;
+  background:radial-gradient(120% 90% at 100% 0%, #1c4c78 0%, transparent 55%), linear-gradient(160deg,#10293b 0%, var(--navy) 70%);
+  color:#fff;border-radius:24px;padding:18px 18px 20px;box-shadow:0 12px 30px rgba(12,31,43,.25);
+}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hero-date{font-weight:700;font-size:16px}
+.hero-greet{opacity:.7;font-size:13px;margin-top:2px}
+.chip-status{
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);
+}
+.chip-status i{width:7px;height:7px;border-radius:50%;background:#9fb3c3}
+.chip-status.trab i{background:#34c98f;box-shadow:0 0 0 0 rgba(52,201,143,.6);animation:pulse 1.8s infinite}
+.chip-status.pausa i{background:#f2b84b}
+.chip-status.fim i{background:#6fb2ff}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,201,143,.55)}70%{box-shadow:0 0 0 8px rgba(52,201,143,0)}100%{box-shadow:0 0 0 0 rgba(52,201,143,0)}}
+
+.ring-wrap{position:relative;width:min(240px,68vw);aspect-ratio:1;margin:14px auto 6px}
+.ring{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:14;stroke-linecap:round}
+.ring-bg{stroke:rgba(255,255,255,.09)}
+.ring-fg{stroke:url(#gradRing);transition:stroke-dashoffset .6s ease}
+.ring-extra{stroke:#34c98f;transition:stroke-dashoffset .6s ease}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.clock{font-size:clamp(38px,11vw,48px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.clock span{font-size:.45em;opacity:.55;font-weight:700;margin-left:2px}
+.worked-l{margin-top:8px;font-size:12px;opacity:.65;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.worked{font-size:15px;font-weight:700;margin-top:2px}
+.worked span{opacity:.6;font-weight:600}
+
+.punch{
+  width:100%;margin-top:10px;border-radius:18px;padding:16px 18px;
+  display:flex;align-items:center;gap:14px;text-align:left;color:#fff;
+  background:linear-gradient(135deg,#2a78d6,#1f5fae);
+  box-shadow:0 10px 24px rgba(42,120,214,.35), inset 0 1px 0 rgba(255,255,255,.2);
+  transition:transform .12s ease, filter .2s;
+}
+.punch:active{transform:scale(.98)}
+.punch.saida{background:linear-gradient(135deg,#f0745c,#d0493f);box-shadow:0 10px 24px rgba(208,73,63,.35), inset 0 1px 0 rgba(255,255,255,.2)}
+.punch.pausa{background:linear-gradient(135deg,#f2b84b,#d8901a);box-shadow:0 10px 24px rgba(216,144,26,.35), inset 0 1px 0 rgba(255,255,255,.25)}
+.punch.volta{background:linear-gradient(135deg,#30c48a,#0e9a68);box-shadow:0 10px 24px rgba(14,154,104,.35), inset 0 1px 0 rgba(255,255,255,.2)}
+.punch.extra{background:rgba(255,255,255,.08);box-shadow:none;border:1px dashed rgba(255,255,255,.3)}
+.punch-ico{flex:none;width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+.punch-ico svg{width:24px;height:24px}
+.punch-lbl{display:block;font-size:18px;font-weight:800;letter-spacing:-.01em}
+.punch-sub{display:block;font-size:13px;opacity:.85;margin-top:1px}
+.punch-go{margin-left:auto;opacity:.8}
+.alt-act{display:flex;justify-content:center;margin-top:10px}
+.alt-act button{color:#cfe1f2;font-size:13.5px;font-weight:600;padding:6px 10px;border-radius:10px}
+.alt-act button:hover{background:rgba(255,255,255,.07)}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow);min-width:0}
+.stat-l{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-v{font-size:21px;font-weight:800;letter-spacing:-.02em;margin-top:3px}
+.stat-s{font-size:11.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat.click{cursor:pointer}
+
+.timeline{list-style:none;margin:0;padding:0}
+.tl-item{display:flex;align-items:center;gap:12px;padding:10px 4px;position:relative;cursor:pointer;border-radius:10px}
+.tl-item:hover{background:var(--card-2)}
+.tl-item:not(:last-child)::after{content:"";position:absolute;left:21px;top:36px;bottom:-10px;width:2px;background:var(--line)}
+.tl-dot{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-2);z-index:1}
+.tl-dot svg{width:17px;height:17px}
+.tl-item.out .tl-dot{background:var(--neg-soft);color:var(--neg)}
+.tl-item.pz .tl-dot{background:var(--warn-soft);color:var(--warn)}
+.tl-item.vt .tl-dot{background:var(--pos-soft);color:var(--pos)}
+.tl-name{font-weight:600}
+.tl-dur{font-size:12px;color:var(--muted)}
+.tl-time{margin-left:auto;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.empty{color:var(--muted);text-align:center;padding:18px 8px;font-size:14px}
+.empty b{display:block;color:var(--ink-2);font-size:15px;margin-bottom:2px}
+
+.just.alerta{border-color:color-mix(in srgb,var(--warn) 55%, var(--line));background:linear-gradient(180deg,var(--warn-soft),var(--card) 70%)}
+.just.flash{animation:flash 1.2s ease 2}
+@keyframes flash{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--warn) 45%, transparent)}}
+.just p{margin:0 0 10px;color:var(--ink-2);font-size:13.5px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.chip{
+  padding:7px 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--card);
+  font-size:13px;font-weight:600;color:var(--ink-2);transition:all .15s;
+}
+.chip.on{background:var(--brand-2);border-color:var(--brand-2);color:#fff}
+textarea,.inp,select{
+  width:100%;border:1px solid var(--line-2);background:var(--card-2);border-radius:12px;padding:11px 12px;outline:none;
+  transition:border .15s, box-shadow .15s;
+}
+textarea{resize:vertical;min-height:76px}
+textarea:focus,.inp:focus,select:focus{border-color:var(--brand-2);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand-2) 22%, transparent);background:var(--card)}
+.saved{font-size:12px;color:var(--pos);font-weight:600;opacity:0;transition:opacity .3s;margin-top:6px}
+.saved.on{opacity:1}
+
+/* ============================== MÊS ============================== */
+.month-nav{display:flex;align-items:center;justify-content:space-between;margin:2px 0 12px}
+.month-nav h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;text-transform:capitalize;text-align:center}
+.month-nav h2 small{display:block;font-size:12px;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0}
+.icon-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--ink-2)}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn:disabled{opacity:.35}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)}
+.kpi-l{font-size:12px;color:var(--muted);font-weight:600}
+.kpi-v{font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.kpi-s{font-size:12px;color:var(--muted)}
+
+.bars{display:flex;align-items:stretch;gap:3px;height:120px;position:relative;padding-top:4px}
+.bars::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--line-2)}
+.bar{flex:1;position:relative;cursor:pointer;border-radius:4px}
+.bar:hover{background:var(--card-2)}
+.bar i{position:absolute;left:15%;right:15%;border-radius:3px;min-height:2px}
+.bar i.p{bottom:50%;background:var(--pos)}
+.bar i.n{top:50%;background:var(--neg)}
+.bar i.z{top:calc(50% - 1px);height:2px;background:var(--line-2)}
+.bar.hoje::after{content:"";position:absolute;left:50%;bottom:-8px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--brand-2)}
+.bars-x{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:10px}
+
+.days{list-style:none;margin:0;padding:0}
+.day{display:flex;align-items:center;gap:12px;padding:11px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:10px}
+.day:last-child{border-bottom:0}
+.day:hover{background:var(--card-2)}
+.day-d{flex:none;width:44px;text-align:center;border-radius:12px;padding:5px 0;background:var(--card-2)}
+.day-d b{display:block;font-size:18px;font-weight:800;line-height:1.1}
+.day-d span{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.04em}
+.day.hj .day-d{background:var(--brand-2);color:#fff}.day.hj .day-d span{color:rgba(255,255,255,.8)}
+.day-m{flex:1;min-width:0}
+.day-p{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day-s{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:1px}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--card-2);color:var(--ink-2)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.ok{background:var(--pos-soft);color:var(--pos)}
+.tag.info{background:var(--brand-soft);color:var(--brand-2)}
+.day-r{text-align:right;flex:none}
+.day-r b{display:block;font-size:15px;font-weight:800}
+.day-r span{font-size:12px;color:var(--muted)}
+.day.mute .day-p{color:var(--muted);font-weight:500}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 16px;border-radius:12px;font-weight:700;font-size:14px;
+  background:var(--card);border:1px solid var(--line-2);color:var(--ink);
+}
+.btn svg{width:18px;height:18px}
+.btn.pri{background:var(--brand-2);border-color:var(--brand-2);color:#fff}
+.btn.dng{color:var(--neg);border-color:color-mix(in srgb,var(--neg) 40%, var(--line))}
+.btn.blk{width:100%}
+.btn.flex{flex:1}
+
+/* ============================== BANCO ============================== */
+.bank-hero{
+  background:linear-gradient(160deg,#10293b 0%, var(--navy) 70%);color:#fff;border-radius:24px;padding:22px 20px;
+  box-shadow:0 12px 30px rgba(12,31,43,.25);text-align:center;
+}
+.bank-hero .l{font-size:12px;text-transform:uppercase;letter-spacing:.1em;opacity:.65;font-weight:700}
+.bank-hero .big{font-size:clamp(46px,14vw,64px);font-weight:800;letter-spacing:-.04em;line-height:1.05;margin:6px 0}
+.bank-hero .big.pos{color:#5fe0ad}.bank-hero .big.neg{color:#ff8d84}.bank-hero .big.zero{color:#fff}
+.bank-hero .d{opacity:.8;font-size:14px}
+.bank-split{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+.bank-split div{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 6px}
+.bank-split small{display:block;font-size:11px;opacity:.65;font-weight:600}
+.bank-split b{font-size:15px}
+.mbars{display:flex;align-items:flex-end;gap:10px;height:150px;padding:0 4px}
+.mbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;min-width:0}
+.mbar .col{width:100%;max-width:44px;display:flex;flex-direction:column;justify-content:center;height:100px;position:relative}
+.mbar .col::before{content:"";position:absolute;left:-6px;right:-6px;top:50%;border-top:1px dashed var(--line-2)}
+.mbar .col i{display:block;width:100%;border-radius:6px;position:absolute;left:0}
+.mbar .col i.p{bottom:50%;background:linear-gradient(180deg,#34c98f,var(--pos))}
+.mbar .col i.n{top:50%;background:linear-gradient(0deg,#f0746a,var(--neg))}
+.mbar .v{font-size:11.5px;font-weight:700}
+.mbar .m{font-size:11px;color:var(--muted);text-transform:capitalize;font-weight:600}
+.mot{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:13.5px}
+.mot .track{height:8px;border-radius:99px;background:var(--card-2);overflow:hidden}
+.mot .track i{display:block;height:100%;border-radius:99px;background:var(--brand-2)}
+.mot b{font-weight:700}
+.jl{list-style:none;margin:12px 0 0;padding:0}
+.jl li{padding:10px 4px;border-top:1px solid var(--line);cursor:pointer;display:flex;gap:10px}
+.jl li:hover{background:var(--card-2)}
+.jl .jd{flex:none;font-size:12px;color:var(--muted);width:46px;font-weight:600}
+.jl .jt{flex:1;min-width:0;font-size:13.5px}
+.jl .jt em{font-style:normal;color:var(--muted)}
+.jl .jv{font-weight:800}
+
+/* ============================== AJUSTES ============================== */
+.form-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.form-row:last-child{border-bottom:0}
+.form-row label{font-weight:600}
+.form-row .hint{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:1px}
+.form-row .inp,.form-row select{width:auto;min-width:120px;text-align:right}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.week label{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase}
+.week input{width:100%;min-width:0;text-align:center;padding:9px 0;font-size:12.5px;letter-spacing:-.02em;font-weight:700;border-radius:10px;border:1px solid var(--line-2);background:var(--card-2)}
+.week input.off{color:var(--muted);font-weight:500}
+.presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.switch{position:relative;width:48px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;border-radius:99px;background:var(--line-2);transition:.2s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+.switch input:checked + span{background:var(--pos)}
+.switch input:checked + span::after{transform:translateX(20px)}
+.seg{display:inline-flex;background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{padding:7px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
+
+/* ============================== FOLHA (MODAL) ============================== */
+.backdrop{position:fixed;inset:0;z-index:60;background:rgba(5,14,20,.5);opacity:0;pointer-events:none;transition:opacity .2s}
+.backdrop.on{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:61;max-height:92vh;overflow:auto;
+  background:var(--card);border-radius:24px 24px 0 0;padding:8px 18px calc(18px + var(--safe-b));
+  transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 -10px 40px rgba(0,0,0,.2);
+}
+.sheet.on{transform:none}
+.grab{width:42px;height:5px;border-radius:99px;background:var(--line-2);margin:4px auto 12px}
+.sheet h2{margin:0 0 2px;font-size:19px;font-weight:800;letter-spacing:-.01em}
+.sheet .sh-sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+.fld{margin-bottom:14px}
+.fld > label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+.prow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.prow span{flex:1;font-weight:600;font-size:14px}
+.prow input{width:132px;flex:none;text-align:center;font-weight:700;font-size:16px}
+.prow button{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--neg);background:var(--neg-soft);flex:none}
+.prow button svg{width:18px;height:18px}
+.resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--card-2);border-radius:14px;padding:10px;text-align:center;margin-bottom:14px}
+.resumo small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.resumo b{font-size:16px}
+.sheet-actions{display:flex;gap:10px;margin-top:6px;position:sticky;bottom:calc(-18px - var(--safe-b));background:var(--card);padding:10px 0 4px}
+
+/* ============================== TOAST ============================== */
+.toast{
+  position:fixed;left:50%;bottom:calc(86px + var(--safe-b));z-index:80;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#0f1d27;color:#fff;padding:12px 14px 12px 16px;border-radius:14px;display:flex;align-items:center;gap:14px;
+  box-shadow:0 10px 30px rgba(0,0,0,.3);font-weight:600;font-size:14px;transition:all .25s;max-width:calc(100vw - 28px);
+}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{color:#7cc0ff;font-weight:800;font-size:13.5px;text-transform:uppercase;letter-spacing:.03em}
+
+.install{display:flex;align-items:center;gap:12px;background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand-2) 30%, transparent);border-radius:16px;padding:12px 14px;margin-bottom:14px}
+.install p{margin:0;flex:1;font-size:13.5px;color:var(--ink-2)}
+.install p b{color:var(--ink)}
+
+/* ============================== DESKTOP ============================== */
+@media (min-width: 900px){
+  body{font-size:15px}
+  .app{display:grid;grid-template-columns:240px 1fr;grid-template-rows:auto 1fr}
+  .topbar{grid-column:1 / -1}
+  .tabbar{
+    position:sticky;top:68px;align-self:start;height:calc(100vh - 68px);
+    grid-template-columns:1fr;grid-auto-rows:min-content;gap:4px;
+    background:transparent;backdrop-filter:none;border-top:0;border-right:1px solid var(--line);padding:18px 12px;
+  }
+  .tab{flex-direction:row;gap:12px;font-size:14.5px;padding:10px 12px;justify-content:flex-start}
+  .tab.on{background:var(--brand-soft)}
+  .tab.on .tab-ico{background:transparent}
+  .tab-ico{width:auto;height:auto}
+  main{padding:24px 28px 40px}
+  .grid-hoje{grid-template-columns:minmax(360px,1fr) 1fr;align-items:start}
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  .sheet{left:50%;right:auto;bottom:auto;top:50%;width:520px;border-radius:24px;transform:translate(-50%,-46%) scale(.97);opacity:0;pointer-events:none;transition:all .2s}
+  .sheet.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+  .grab{display:none}
+  .sheet{padding-top:22px}
+  .toast{bottom:28px}
+  .cols-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  .cols-2 > .card + .card{margin-top:0}
+}
+
+/* ============================== IMPRESSÃO (espelho) ============================== */
+#espelho{display:none}
+@media print{
+  body{background:#fff;color:#000}
+  .app,.backdrop,.sheet,.toast{display:none!important}
+  #espelho{display:block;font-size:11px;padding:0}
+  #espelho h1{font-size:16px;margin:0 0 2px}
+  #espelho .meta{color:#444;margin-bottom:10px}
+  #espelho table{width:100%;border-collapse:collapse}
+  #espelho th,#espelho td{border:1px solid #bbb;padding:4px 5px;text-align:left;vertical-align:top}
+  #espelho th{background:#eef2f5}
+  #espelho td.n{text-align:right;white-space:nowrap}
+  #espelho tfoot td{font-weight:700}
+  #espelho .ass{display:flex;gap:40px;margin-top:40px}
+  #espelho .ass div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center}
+  @page{margin:12mm}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><img src="icone.svg" alt=""><div>CruzOn Time<small id="top-nome">Cartão de ponto pessoal</small></div></div>
+    <button class="top-pill" id="top-pill" title="Ver banco de horas"><span class="dot"></span><span>Banco</span><b class="num" id="top-banco">00:00</b></button>
+  </header>
+
+  <nav class="tabbar" id="tabbar">
+    <button class="tab on" data-v="hoje"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Hoje</button>
+    <button class="tab" data-v="mes"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Mês</button>
+    <button class="tab" data-v="banco"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Banco</button>
+    <button class="tab" data-v="ajustes"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Ajustes</button>
+  </nav>
+
+  <main>
+    <!-- ========================= HOJE ========================= -->
+    <section class="view on" id="v-hoje">
+      <div class="install" id="install-bar" hidden>
+        <p><b>Instale o CruzOn Time</b> na tela inicial para marcar com um toque, até sem internet.</p>
+        <button class="btn pri" id="install-go">Instalar</button>
+      </div>
+      <div class="grid-hoje">
+        <div>
+          <div class="hero">
+            <div class="hero-top">
+              <div><div class="hero-date" id="h-date"></div><div class="hero-greet" id="h-greet"></div></div>
+              <div class="chip-status" id="h-status"><i></i><span></span></div>
+            </div>
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+                <defs><linearGradient id="gradRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fc3ff"/><stop offset="1" stop-color="#2a78d6"/></linearGradient></defs>
+                <circle class="ring-bg" cx="110" cy="110" r="96"/>
+                <circle class="ring-fg" id="ring-fg" cx="110" cy="110" r="96"/>
+                <circle class="ring-extra" id="ring-extra" cx="110" cy="110" r="96"/>
+              </svg>
+              <div class="ring-center">
+                <div class="clock num" id="h-clock">00:00<span>:00</span></div>
+                <div class="worked-l">Trabalhado</div>
+                <div class="worked num" id="h-worked">00:00</div>
+              </div>
+            </div>
+            <button class="punch" id="btn-punch">
+              <span class="punch-ico" id="punch-ico"></span>
+              <span><span class="punch-lbl" id="punch-lbl">Registrar entrada</span><span class="punch-sub num" id="punch-sub"></span></span>
+              <svg class="punch-go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <div class="alt-act" id="alt-act" hidden><button id="btn-alt"></button></div>
+          </div>
+          <div class="stats" style="margin-top:14px">
+            <div class="stat"><div class="stat-l">Saldo de hoje</div><div class="stat-v num" id="s-dia">—</div><div class="stat-s" id="s-dia-s">&nbsp;</div></div>
+            <div class="stat"><div class="stat-l">Saída prevista</div><div class="stat-v num" id="s-prev">—</div><div class="stat-s" id="s-prev-s">&nbsp;</div></div>
+            <div class="stat click" id="s-banco-box"><div class="stat-l">Banco de horas</div><div class="stat-v num" id="s-banco">—</div><div class="stat-s" id="s-banco-s">&nbsp;</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-h"><h3>Marcações de hoje</h3><button class="link" id="btn-edit-hoje">Editar dia</button></div>
+            <ol class="timeline" id="tl"></ol>
+          </div>
+          <div class="card just" id="just-card">
+            <div class="card-h"><h3 id="just-t">Observação do dia</h3><span class="sub" id="just-badge"></span></div>
+            <p id="just-p">Anote algo sobre hoje, se quiser.</p>
+            <div id="just-hoje"></div>
+            <div class="saved" id="just-saved">✓ Salvo</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================= MÊS ========================= -->
+    <section class="view" id="v-mes">
+      <div class="month-nav">
+        <button class="icon-btn" id="m-prev" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <h2 id="m-title"></h2>
+        <button class="icon-btn" id="m-next" aria-label="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="kpis" id="m-kpis"></div>
+      <div class="cols-2">
+        <div>
+          <div class="card">
+            <div class="card-h"><h3>Saldo por dia</h3><span class="sub">toque numa barra para abrir o dia</span></div>
+            <div class="bars" id="m-bars"></div>
+            <div class="bars-x" id="m-bars-x"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn flex" id="m-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>Espelho (PDF)</button>
+            <button class="btn flex" id="m-csv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Planilha (CSV)</button>
+          </div>
+        </div>
+        <div class="card" style="padding:8px 10px">
+          <ul class="days" id="m-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================= BANCO ========================= -->
+    <section class="view" id="v-banco">
+      <div class="bank-hero">
+        <div class="l">Saldo do banco de horas</div>
+        <div class="big num" id="b-total">00:00</div>
+        <div class="d" id="b-desc"></div>
+        <div class="bank-split">
+          <div><small>Dias registrados</small><b class="num" id="b-dias">00:00</b></div>
+          <div><small>Lançamentos</small><b class="num" id="b-aj">00:00</b></div>
+          <div><small>Saldo inicial</small><b class="num" id="b-ini">00:00</b></div>
+        </div>
+      </div>
+      <div class="cols-2" style="margin-top:14px">
+        <div>
+          <div class="card">
+            <div class="card-h"><h3>Evolução mensal</h3><span class="sub">últimos 6 meses</span></div>
+            <div class="mbars" id="b-chart"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Lançamentos manuais</h3><button class="link" id="b-add">+ Lançar</button></div>
+            <p style="margin:0 0 6px;font-size:13px;color:var(--muted)">Horas pagas na folha, folgas combinadas, saldo zerado pela empresa, correções…</p>
+            <ul class="jl" id="b-lanc"></ul>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Por que fiquei além do horário</h3><span class="sub" id="b-mot-sub"></span></div>
+          <div class="mot" id="b-mot"></div>
+          <ul class="jl" id="b-just"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================= AJUSTES ========================= -->
+    <section class="view" id="v-ajustes">
+      <div class="cols-2">
+        <div>
+          <div class="card">
+            <div class="card-h"><h3>Minha jornada</h3><span class="sub" id="cfg-semana"></span></div>
+            <div class="week" id="cfg-week"></div>
+            <div class="presets">
+              <button class="chip" data-preset="8x5">8h seg–sex</button>
+              <button class="chip" data-preset="44">8h48 seg–sex (44h)</button>
+              <button class="chip" data-preset="44s">8h seg–sex + 4h sáb</button>
+              <button class="chip" data-preset="6x5">6h seg–sex</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="form-row"><label>Seu nome<span class="hint">Aparece na saudação e no espelho de ponto</span></label><input class="inp" id="cfg-nome" placeholder="Opcional" style="min-width:150px"></div>
+            <div class="form-row"><label>Empresa<span class="hint">Opcional, só para o espelho</span></label><input class="inp" id="cfg-empresa" placeholder="Opcional" style="min-width:150px"></div>
+            <div class="form-row"><label>Intervalo padrão<span class="hint">Usado para prever sua saída</span></label><input class="inp num" type="time" id="cfg-intervalo"></div>
+            <div class="form-row"><label>Tolerância diária<span class="hint">Diferenças até esse limite não entram no banco (CLT: 10 min)</span></label><div style="display:flex;gap:10px;align-items:center"><input class="inp num" type="number" min="0" max="60" id="cfg-tol" style="min-width:70px;width:70px"><label class="switch"><input type="checkbox" id="cfg-usartol"><span></span></label></div></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="form-row"><label>Início do banco<span class="hint">Dias antes desta data não contam</span></label><input class="inp" type="date" id="cfg-inicio"></div>
+            <div class="form-row"><label>Saldo inicial<span class="hint">Se já tinha horas acumuladas (use − para negativo)</span></label><input class="inp num" id="cfg-saldoini" placeholder="+00:00" style="min-width:100px;width:110px"></div>
+            <div class="form-row"><label>Dia útil sem marcação = falta<span class="hint">Desligado: só contam os dias que você registrar</span></label><label class="switch"><input type="checkbox" id="cfg-faltas"><span></span></label></div>
+            <div class="form-row"><label>Aparência</label><div class="seg" id="cfg-tema"><button data-t="auto">Auto</button><button data-t="claro">Claro</button><button data-t="escuro">Escuro</button></div></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Seus dados</h3></div>
+            <p style="margin:0 0 12px;font-size:13px;color:var(--muted)">Tudo fica salvo só neste aparelho. Faça um backup de vez em quando e use-o para levar os dados para outro celular ou computador.</p>
+            <div class="btn-row" style="margin-top:0">
+              <button class="btn flex" id="cfg-exp">Exportar backup</button>
+              <button class="btn flex" id="cfg-imp">Restaurar backup</button>
+            </div>
+            <input type="file" id="cfg-file" accept="application/json,.json" hidden>
+            <div class="btn-row">
+              <button class="btn flex" id="cfg-install" hidden>Instalar como aplicativo</button>
+              <button class="btn dng flex" id="cfg-reset">Apagar tudo</button>
+            </div>
+            <p id="ios-hint" style="margin:12px 0 0;font-size:12.5px;color:var(--muted)" hidden>No iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</p>
+          </div>
+        </div>
+      </div>
+      <div class="foot">CruzOn Time · versão 1.0 · atalho no computador: tecla <b>P</b> registra o ponto</div>
+    </section>
+  </main>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheet-body"></div></div>
+<div class="toast" id="toast"><span id="toast-msg"></span><button id="toast-act" hidden></button></div>
+<div id="espelho"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   CruzOn Time — cartão de ponto pessoal com banco de horas.
+   Dados: localStorage (chave KEY). Nada sai do aparelho.
+   Marcação = "HH:MM". Dia = { p:[marcações], tipo, just:{cat,txt}, fim }.
+   ===================================================================== */
+const KEY = "cruzon-time-v1";
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const pad = n => String(n).padStart(2, "0");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- datas e horas ---------- */
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y,m,d] = k.split("-").map(Number); return new Date(y, m-1, d); };
+const hojeKey = () => keyOf(new Date());
+const addDias = (k, n) => { const d = parseKey(k); d.setDate(d.getDate()+n); return keyOf(d); };
+const nowMin = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
+const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const toMin = s => { const m = /^(-?)(\d{1,3}):(\d{2})$/.exec(String(s||"").trim()); if (!m) return null; const v = (+m[2])*60 + (+m[3]); return m[1] ? -v : v; };
+const fmtHM = min => { min = Math.round(Math.abs(min||0)); return pad(Math.floor(min/60)) + ":" + pad(min%60); };
+const fmtS = min => (min > 0 ? "+" : min < 0 ? "−" : "") + fmtHM(min);
+const fmtHuman = min => { min = Math.round(Math.abs(min)); const h = Math.floor(min/60), m = min%60; return h && m ? `${h}h${pad(m)}` : h ? `${h}h` : `${m} min`; };
+const fmtClock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return pad(Math.floor(m/60)) + ":" + pad(m%60); };
+const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "zero";
+const parseSaldo = s => { s = String(s||"").trim().replace("−","-").replace(/^\+/,""); if (!s) return 0; if (/^-?\d+$/.test(s)) return (+s)*60; return toMin(s); };
+const DOW = ["dom","seg","ter","qua","qui","sex","sáb"];
+const DOW_L = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+const MES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const fmtData = k => { const d = parseKey(k); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}`; };
+const fmtDataLonga = k => { const d = parseKey(k); return `${DOW_L[d.getDay()]}, ${d.getDate()} de ${MES[d.getMonth()]}`; };
+
+/* ---------- tipos de dia e motivos ---------- */
+const TIPOS = {
+  normal:      { n: "Dia normal",                    exp: true  },
+  compensacao: { n: "Folga de compensação (usa o banco)", exp: true, curto: "Compensação" },
+  falta:       { n: "Falta",                         exp: true  },
+  feriado:     { n: "Feriado",                       exp: false },
+  folga:       { n: "Folga / DSR",                   exp: false, curto: "Folga" },
+  ferias:      { n: "Férias",                        exp: false },
+  atestado:    { n: "Atestado / falta abonada",      exp: false, curto: "Atestado" },
+};
+const MOTIVOS_EXTRA = ["Demanda urgente","Reunião","Fechamento / folha","Cobrir colega","Atendimento","Viagem","Treinamento","Outro"];
+const MOTIVOS_MENOS = ["Consulta médica","Assunto pessoal","Compensação combinada","Atraso no transporte","Outro"];
+
+/* ---------- estado ---------- */
+const DEF_CFG = { nome:"", empresa:"", jornada:[0,480,480,480,480,480,0], intervalo:60, tol:10, usarTol:true,
+                  inicio:"", saldoIni:0, faltas:false, tema:"auto", onboard:false };
+let S = carregar();
+function carregar(){
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.cfg) { s.cfg = { ...DEF_CFG, ...s.cfg }; s.dias = s.dias || {}; s.lanc = s.lanc || []; return s; }
+  } catch(e) {}
+  return { v:1, cfg:{ ...DEF_CFG, inicio: hojeKey() }, dias:{}, lanc:[] };
+}
+function salvar(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast("Não foi possível salvar neste navegador"); } }
+const dia = k => S.dias[k] || { p:[], tipo:"normal" };
+function setDia(k, d){
+  const vazio = (!d.p || !d.p.length) && (!d.tipo || d.tipo === "normal") && !(d.just && (d.just.cat || d.just.txt));
+  if (vazio) delete S.dias[k]; else S.dias[k] = d;
+  salvar();
+}
+
+/* ---------- cálculo de um dia ---------- */
+function calc(k, d = dia(k)){
+  const p = d.p || [], tipo = d.tipo || "normal";
+  const hj = k === hojeKey();
+  const jor = S.cfg.jornada[parseKey(k).getDay()] || 0;
+  const exp = TIPOS[tipo]?.exp ? jor : 0;
+  let worked = 0, aberto = false;
+  for (let i = 0; i < p.length; i += 2){
+    const a = toMin(p[i]); let b = i+1 < p.length ? toMin(p[i+1]) : null;
+    if (a === null) continue;
+    if (b === null){ aberto = true; if (!hj) break; b = nowMin(); }
+    if (b < a) b += 1440;          /* virou a meia-noite */
+    worked += b - a;
+  }
+  const bruto = worked - exp;
+  let saldo = bruto, tolerado = false;
+  if (S.cfg.usarTol && tipo === "normal" && p.length && !aberto && (!hj || d.fim) && bruto !== 0 && Math.abs(bruto) <= S.cfg.tol){ saldo = 0; tolerado = true; }
+  let conta = !aberto && (p.length > 0 || tipo !== "normal");
+  let semReg = false;
+  if (!p.length && tipo === "normal"){
+    conta = false;
+    if (S.cfg.faltas && exp > 0 && k < hojeKey() && k >= S.cfg.inicio){ conta = true; saldo = -exp; semReg = true; }
+  }
+  if (aberto && !hj) conta = false;  /* dia antigo com marcação faltando */
+  if (hj && tipo === "normal" && p.length && !d.fim) conta = false;  /* hoje ainda em andamento */
+  const andamento = hj && tipo === "normal" && p.length > 0 && !d.fim;
+  const just = d.just && (d.just.cat || d.just.txt) ? d.just : null;
+  const pendente = conta && saldo > 0 && !just;
+  return { k, p, tipo, jor, exp, worked, bruto, saldo, aberto, andamento, incompleto: aberto && !hj, conta, semReg, tolerado, just, pendente, fim: !!d.fim };
+}
+
+/* ---------- banco de horas ---------- */
+function banco(){
+  const ini = S.cfg.inicio || "0000-00-00", hoje = hojeKey();
+  const ks = new Set(Object.keys(S.dias));
+  if (S.cfg.faltas && S.cfg.inicio){ for (let k = ini; k < hoje; k = addDias(k,1)) ks.add(k); }
+  let dias = 0; const porMes = {};
+  for (const k of ks){
+    if (k < ini || k > hoje) continue;
+    const c = calc(k);
+    if (!c.conta) continue;
+    dias += c.saldo;
+    const m = k.slice(0,7); porMes[m] = (porMes[m]||0) + c.saldo;
+  }
+  let lanc = 0;
+  for (const l of S.lanc){ lanc += l.min; const m = l.data.slice(0,7); porMes[m] = (porMes[m]||0) + l.min; }
+  const total = S.cfg.saldoIni + dias + lanc;
+  return { total, dias, lanc, porMes };
+}
+
+/* ---------- nomes das marcações ---------- */
+function nomeMarc(i, n, fim){
+  if (i === 0) return "Entrada";
+  if (i % 2 === 1 && i === n-1 && (fim || n >= 4)) return "Saída";
+  if (i === 1) return "Saída p/ intervalo";
+  if (i === 2) return "Volta do intervalo";
+  return i % 2 === 0 ? "Entrada extra" : "Saída";
+}
+function classeMarc(i, n, fim){
+  const nm = nomeMarc(i, n, fim);
+  return nm === "Saída" ? "out" : nm.startsWith("Saída p/") ? "pz" : nm.startsWith("Volta") ? "vt" : "";
+}
+
+/* ---------- ícones ---------- */
+const ICO = {
+  in:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>',
+  out:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+  cafe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+  x:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+};
+
+/* =====================================================================
+   HOJE
+   ===================================================================== */
+function proximaAcao(c){
+  const n = c.p.length;
+  if (n === 0) return { lbl:"Registrar entrada", cl:"", ico:ICO.in };
+  if (n % 2 === 1){
+    if (n === 1) return { lbl:"Sair para o intervalo", cl:"pausa", ico:ICO.cafe, alt:{ lbl:"Encerrar o dia sem intervalo", fim:true } };
+    return { lbl:"Registrar saída", cl:"saida", ico:ICO.out, fim:true };
+  }
+  if (n === 2 && !c.fim) return { lbl:"Voltar do intervalo", cl:"volta", ico:ICO.play, alt:{ lbl:"Não volto hoje — encerrar o dia", encerrar:true } };
+  return { lbl:"Nova entrada (hora extra)", cl:"extra", ico:ICO.plus, novaEntrada:true };
+}
+
+function registrar(op = {}){
+  const k = hojeKey(); const d = { ...dia(k) }; d.p = [...(d.p||[])];
+  const antes = JSON.stringify(dia(k));
+  if (op.encerrar){ d.fim = true; }
+  else {
+    const hm = nowHM();
+    d.p.push(hm);
+    if (op.fim) d.fim = true;
+    if (op.novaEntrada) d.fim = false;
+  }
+  setDia(k, d);
+  navigator.vibrate?.(25);
+  const c = calc(k);
+  const nome = op.encerrar ? "Dia encerrado" : `${nomeMarc(d.p.length-1, d.p.length, d.fim)} às ${d.p[d.p.length-1]}`;
+  toast(nome, "Desfazer", () => { const o = JSON.parse(antes); if (o.p) setDia(k, o); else { delete S.dias[k]; salvar(); } tudo(); });
+  tudo();
+  /* fechou o dia com hora a mais? pede o motivo */
+  if (c.conta && c.saldo > 0 && !c.just){
+    setTimeout(() => { const el = $("#just-card"); el.scrollIntoView({ behavior:"smooth", block:"center" }); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }, 350);
+  }
+}
+
+function renderHoje(){
+  const k = hojeKey(), c = calc(k);
+  $("#h-date").textContent = fmtDataLonga(k).replace(/^./, x => x.toUpperCase());
+  const h = new Date().getHours();
+  const sauda = h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  $("#h-greet").textContent = S.cfg.nome ? `${sauda}, ${S.cfg.nome.split(" ")[0]}!` : `${sauda}!`;
+
+  const a = proximaAcao(c);
+  const b = $("#btn-punch");
+  b.className = "punch " + a.cl; b._acao = a;
+  $("#punch-lbl").textContent = a.lbl;
+  $("#punch-ico").innerHTML = a.ico;
+  if (a.alt){ $("#alt-act").hidden = false; $("#btn-alt").textContent = a.alt.lbl; $("#btn-alt")._acao = a.alt; }
+  else $("#alt-act").hidden = true;
+
+  /* linha do tempo */
+  const tl = $("#tl");
+  if (!c.p.length){
+    tl.innerHTML = c.tipo !== "normal"
+      ? `<li class="empty"><b>${esc(TIPOS[c.tipo].n)}</b>Hoje está marcado como ${esc(TIPOS[c.tipo].n.toLowerCase())}.</li>`
+      : `<li class="empty"><b>Nenhuma marcação ainda</b>Toque no botão acima quando começar o expediente.</li>`;
+  } else {
+    tl.innerHTML = c.p.map((hm, i) => {
+      const n = c.p.length, cl = classeMarc(i, n, c.fim);
+      let dur = "";
+      if (i % 2 === 1){ let a1 = toMin(c.p[i-1]), b1 = toMin(hm); if (b1 < a1) b1 += 1440; dur = `${fmtHuman(b1-a1)} trabalhadas`; }
+      else if (i > 0){ let a1 = toMin(c.p[i-1]), b1 = toMin(hm); if (b1 < a1) b1 += 1440; dur = `${fmtHuman(b1-a1)} de pausa`; }
+      const ic = cl === "out" ? ICO.out : cl === "pz" ? ICO.cafe : cl === "vt" ? ICO.play : ICO.in;
+      return `<li class="tl-item ${cl}" data-edit="1"><span class="tl-dot">${ic}</span><span><div class="tl-name">${nomeMarc(i, n, c.fim)}</div><div class="tl-dur">${dur}</div></span><span class="tl-time num">${hm}</span></li>`;
+    }).join("");
+  }
+  renderJustHoje(c);
+  tick();
+}
+
+function tick(){
+  const d = new Date(), k = hojeKey();
+  if (renderHoje._dia && renderHoje._dia !== k){ renderHoje._dia = k; tudo(); return; }  /* virou o dia */
+  renderHoje._dia = k;
+  $("#h-clock").innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}<span>:${pad(d.getSeconds())}</span>`;
+  const c = calc(k);
+  $("#h-worked").innerHTML = c.exp ? `${fmtHM(c.worked)} <span>de ${fmtHM(c.exp)}</span>` : fmtHM(c.worked);
+
+  /* anel */
+  const C = 2 * Math.PI * 96;
+  const fr = c.exp ? Math.min(1, c.worked / c.exp) : (c.worked ? 1 : 0);
+  const ex = c.exp ? Math.min(1, Math.max(0, c.worked - c.exp) / c.exp) : 0;
+  const fg = $("#ring-fg"), xt = $("#ring-extra");
+  fg.style.strokeDasharray = C; fg.style.strokeDashoffset = C * (1 - fr);
+  xt.style.strokeDasharray = C; xt.style.strokeDashoffset = C * (1 - ex); xt.style.opacity = ex > 0 ? 1 : 0;
+
+  /* status */
+  const n = c.p.length, st = $("#h-status");
+  let s = ["", "Aguardando entrada"];
+  if (c.tipo !== "normal" && !n) s = ["fim", TIPOS[c.tipo].curto || TIPOS[c.tipo].n];
+  else if (n % 2 === 1) s = ["trab", "Trabalhando"];
+  else if (n === 2 && !c.fim) s = ["pausa", "Em intervalo"];
+  else if (n) s = ["fim", "Expediente encerrado"];
+  else if (!c.exp) s = ["", "Dia de folga"];
+  st.className = "chip-status " + s[0]; st.querySelector("span").textContent = s[1];
+
+  $("#punch-sub").textContent = `marcar ${nowHM()}`;
+
+  /* saldo do dia */
+  const sd = c.andamento ? c.bruto : c.saldo;
+  const eSd = $("#s-dia"); eSd.textContent = n || c.tipo !== "normal" ? fmtS(sd) : "—"; eSd.className = "stat-v num " + (n || c.tipo !== "normal" ? (c.andamento && sd < 0 ? "" : cls(sd)) : "zero");
+  $("#s-dia-s").textContent = c.andamento ? "em andamento" : c.tolerado ? "dentro da tolerância" : n ? (sd > 0 ? "hora extra" : sd < 0 ? "a compensar" : "jornada exata") : c.exp ? `jornada de ${fmtHuman(c.exp)}` : "sem jornada hoje";
+
+  /* saída prevista */
+  const pv = previsao(c);
+  $("#s-prev").textContent = pv ? (pv.done ? "✓" : fmtClock(pv.t)) : "—";
+  $("#s-prev").className = "stat-v num " + (pv && pv.done ? "pos" : "");
+  $("#s-prev-s").textContent = pv ? pv.s : c.exp ? "" : "sem jornada hoje";
+
+  /* banco */
+  const bk = banco();
+  const vivo = c.conta ? bk.total : bk.total + (c.andamento ? c.bruto : 0);
+  const eB = $("#s-banco"); eB.textContent = fmtS(bk.total); eB.className = "stat-v num " + cls(bk.total);
+  $("#s-banco-s").textContent = c.andamento ? `com hoje: ${fmtS(vivo)}` : "toque para detalhes";
+  $("#top-banco").textContent = fmtS(bk.total);
+  $("#top-pill").className = "top-pill " + cls(bk.total);
+
+  /* cartão de justificativa reage ao saldo */
+  const extra = (c.andamento ? c.bruto : c.saldo) > (S.cfg.usarTol ? S.cfg.tol : 0);
+  const precisa = extra && !c.just;
+  $("#just-card").classList.toggle("alerta", precisa);
+  if (extra !== tick._extra){ tick._extra = extra; renderJustHoje(c); }
+}
+
+function previsao(c){
+  const n = c.p.length, now = nowMin(), I = S.cfg.intervalo;
+  if (!c.exp) return null;
+  const falta = c.exp - c.worked;
+  const precisaInt = c.exp > 360;
+  if (falta <= 0) return { done:true, s:`jornada cumprida${c.bruto > 0 ? " · +" + fmtHM(c.bruto) : ""}` };
+  if (n === 0) return { t: now + c.exp + (precisaInt ? I : 0), s: "se entrar agora" };
+  if (c.fim) return { done:false, t: now + falta, s: `faltaram ${fmtHuman(falta)}` };
+  if (n % 2 === 1){
+    const comInt = n === 1 && precisaInt;
+    return { t: now + falta + (comInt ? I : 0), s: comInt ? `com ${fmtHuman(I)} de intervalo` : `faltam ${fmtHuman(falta)}` };
+  }
+  const volta = n === 2 ? Math.max(now, toMin(c.p[1]) + I) : now;
+  return { t: volta + falta, s: n === 2 ? `voltando às ${fmtClock(volta)}` : "se voltar agora" };
+}
+
+/* ---------- componente de justificativa ---------- */
+function justUI(alvo, just, positivo, onChange){
+  const lista = positivo ? MOTIVOS_EXTRA : MOTIVOS_MENOS;
+  const cats = [...new Set([...lista, ...(just?.cat && !lista.includes(just.cat) ? [just.cat] : [])])];
+  alvo.innerHTML = `<div class="chips">${cats.map(m => `<button type="button" class="chip ${just?.cat === m ? "on" : ""}" data-c="${esc(m)}">${esc(m)}</button>`).join("")}</div>
+    <textarea placeholder="${positivo ? "Ex.: fechamento da folha de novembro, pedido do gestor…" : "Escreva um detalhe, se quiser"}">${esc(just?.txt || "")}</textarea>`;
+  const st = { cat: just?.cat || "", txt: just?.txt || "" };
+  alvo.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    st.cat = st.cat === b.dataset.c ? "" : b.dataset.c;
+    alvo.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x.dataset.c === st.cat));
+    onChange({ ...st });
+  });
+  let t; alvo.querySelector("textarea").oninput = e => { st.txt = e.target.value; clearTimeout(t); t = setTimeout(() => onChange({ ...st }), 400); };
+}
+
+function renderJustHoje(c){
+  const extra = (c.andamento ? c.bruto : c.saldo) > (S.cfg.usarTol ? S.cfg.tol : 0);
+  const menos = c.conta && c.saldo < 0;
+  const cardEl = $("#just-card");
+  if (cardEl.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") return; /* não atrapalha quem está digitando */
+  $("#just-t").textContent = extra ? "Por que você ficou além do horário?" : menos ? "Saiu mais cedo? Anote o motivo" : "Observação do dia";
+  $("#just-p").textContent = extra
+    ? `Você está com ${fmtS(c.andamento ? c.bruto : c.saldo)} hoje. Registrar o motivo ajuda a negociar o banco depois.`
+    : menos ? `Hoje ficou ${fmtS(c.saldo)}. Se foi combinado, vale anotar.` : "Anote qualquer coisa sobre hoje, se quiser.";
+  $("#just-badge").innerHTML = c.just ? '<span class="tag ok">justificado</span>' : extra ? '<span class="tag warn">pendente</span>' : "";
+  justUI($("#just-hoje"), c.just, extra || !menos, j => {
+    const k = hojeKey(); const d = { ...dia(k) }; d.p = d.p || []; d.just = j; setDia(k, d);
+    const s = $("#just-saved"); s.classList.add("on"); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove("on"), 1400);
+    const cc = calc(k);
+    $("#just-badge").innerHTML = cc.just ? '<span class="tag ok">justificado</span>' : extra ? '<span class="tag warn">pendente</span>' : "";
+    $("#just-card").classList.toggle("alerta", extra && !cc.just);
+  });
+}
+
+/* =====================================================================
+   MÊS
+   ===================================================================== */
+let mesAtual = hojeKey().slice(0,7);
+function diasDoMes(ym){
+  const [y, m] = ym.split("-").map(Number); const n = new Date(y, m, 0).getDate();
+  return Array.from({ length:n }, (_, i) => `${ym}-${pad(i+1)}`);
+}
+function renderMes(){
+  const ym = mesAtual, [y, m] = ym.split("-").map(Number), hoje = hojeKey();
+  $("#m-title").innerHTML = `${MES[m-1]} ${y}<small>${S.cfg.inicio && ym === S.cfg.inicio.slice(0,7) ? "início do banco: " + fmtData(S.cfg.inicio) : "&nbsp;"}</small>`;
+  $("#m-next").disabled = ym >= hoje.slice(0,7);
+  const ks = diasDoMes(ym);
+  const cs = ks.map(k => calc(k));
+  let trab = 0, prev = 0, saldo = 0, extras = 0, pend = 0, diasReg = 0;
+  for (const c of cs){
+    if (c.k > hoje) continue;
+    if (c.conta && c.k >= (S.cfg.inicio||"")){ saldo += c.saldo; prev += c.exp; trab += c.worked; diasReg++; if (c.saldo > 0) extras++; if (c.pendente) pend++; }
+  }
+  const lancMes = S.lanc.filter(l => l.data.slice(0,7) === ym).reduce((a, l) => a + l.min, 0);
+  $("#m-kpis").innerHTML = `
+    <div class="kpi"><div class="kpi-l">Saldo do mês</div><div class="kpi-v num ${cls(saldo)}">${fmtS(saldo)}</div><div class="kpi-s">${lancMes ? "lançamentos: " + fmtS(lancMes) : diasReg + " dias fechados"}</div></div>
+    <div class="kpi"><div class="kpi-l">Trabalhado</div><div class="kpi-v num">${fmtHM(trab)}</div><div class="kpi-s">previsto ${fmtHM(prev)}</div></div>
+    <div class="kpi"><div class="kpi-l">Dias com hora extra</div><div class="kpi-v num">${extras}</div><div class="kpi-s">${extras ? "de " + diasReg + " dias" : "nenhum ainda"}</div></div>
+    <div class="kpi"><div class="kpi-l">Sem justificativa</div><div class="kpi-v num ${pend ? "" : "pos"}" style="${pend ? "color:var(--warn)" : ""}">${pend}</div><div class="kpi-s">${pend ? "toque no dia para justificar" : "tudo em dia ✓"}</div></div>`;
+
+  /* barras */
+  const max = Math.max(60, ...cs.map(c => Math.abs(c.conta ? c.saldo : 0)));
+  $("#m-bars").innerHTML = cs.map(c => {
+    const v = c.conta ? c.saldo : 0;
+    const h = Math.abs(v) / max * 48;
+    const i = v > 0 ? `<i class="p" style="height:${h}%"></i>` : v < 0 ? `<i class="n" style="height:${h}%"></i>` : (c.conta ? '<i class="z"></i>' : "");
+    return `<div class="bar ${c.k === hoje ? "hoje" : ""}" data-k="${c.k}" title="${fmtData(c.k)}: ${fmtS(v)}">${i}</div>`;
+  }).join("");
+  $("#m-bars-x").innerHTML = `<span>1</span><span>${Math.ceil(ks.length/2)}</span><span>${ks.length}</span>`;
+
+  /* lista */
+  const lista = cs.filter(c => c.k <= hoje || c.p.length || c.tipo !== "normal").reverse();
+  $("#m-list").innerHTML = lista.length ? lista.map(c => {
+    const d = parseKey(c.k);
+    const tags = [];
+    if (c.tipo !== "normal") tags.push(`<span class="tag info">${esc(TIPOS[c.tipo].curto || TIPOS[c.tipo].n)}</span>`);
+    if (c.incompleto) tags.push('<span class="tag warn">marcação faltando</span>');
+    if (c.pendente) tags.push('<span class="tag warn">justificar</span>');
+    if (c.just) tags.push(`<span class="tag ok">${esc(c.just.cat || "justificado")}</span>`);
+    if (c.tolerado) tags.push('<span class="tag">tolerância</span>');
+    if (c.semReg) tags.push('<span class="tag warn">sem registro</span>');
+    const pts = c.p.length ? c.p.join(" · ") : c.tipo !== "normal" ? TIPOS[c.tipo].n : c.exp ? (c.k === hoje ? "Ainda sem marcação" : "Sem marcação") : "Folga";
+    const mute = !c.p.length && c.tipo === "normal";
+    const v = c.conta ? c.saldo : null;
+    return `<li class="day ${c.k === hoje ? "hj" : ""} ${mute ? "mute" : ""}" data-k="${c.k}">
+      <div class="day-d"><span>${DOW[d.getDay()]}</span><b>${d.getDate()}</b></div>
+      <div class="day-m"><div class="day-p num">${esc(pts)}</div><div class="day-s">${c.p.length ? `<span class="num">${fmtHM(c.worked)} trab.</span>` : ""}${tags.join("")}</div></div>
+      <div class="day-r">${v !== null ? `<b class="num ${cls(v)}">${fmtS(v)}</b><span>saldo</span>` : c.andamento ? `<b class="num">${fmtHM(c.worked)}</b><span>em curso</span>` : ""}</div></li>`;
+  }).join("") : `<li class="empty"><b>Nada neste mês</b>Os dias registrados aparecem aqui.</li>`;
+}
+
+/* =====================================================================
+   BANCO
+   ===================================================================== */
+function renderBanco(){
+  const bk = banco();
+  const t = $("#b-total"); t.textContent = fmtS(bk.total); t.className = "big num " + cls(bk.total);
+  $("#b-desc").textContent = bk.total > 0 ? `Você tem ${fmtHuman(bk.total)} para folgar ou receber`
+    : bk.total < 0 ? `Você deve ${fmtHuman(bk.total)} à empresa` : "Banco zerado — tudo em dia";
+  $("#b-dias").textContent = fmtS(bk.dias); $("#b-aj").textContent = fmtS(bk.lanc); $("#b-ini").textContent = fmtS(S.cfg.saldoIni);
+
+  /* últimos 6 meses */
+  const hoje = new Date(); const meses = [];
+  for (let i = 5; i >= 0; i--){ const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1); meses.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}`); }
+  const max = Math.max(60, ...meses.map(m => Math.abs(bk.porMes[m] || 0)));
+  $("#b-chart").innerHTML = meses.map(m => {
+    const v = bk.porMes[m] || 0, h = Math.abs(v) / max * 50;
+    return `<div class="mbar"><div class="v num ${cls(v)}">${v ? fmtS(v) : "—"}</div><div class="col">${v ? `<i class="${v > 0 ? "p" : "n"}" style="height:${h}%"></i>` : ""}</div><div class="m">${MES[+m.slice(5)-1].slice(0,3)}</div></div>`;
+  }).join("");
+
+  /* motivos */
+  const ini = S.cfg.inicio || "";
+  const justs = Object.keys(S.dias).sort().reverse().map(k => calc(k)).filter(c => c.k >= ini && c.conta && c.saldo > 0);
+  const porCat = {};
+  for (const c of justs){ const cat = c.just?.cat || (c.just ? "Sem categoria" : "Não justificado"); porCat[cat] = (porCat[cat] || 0) + c.saldo; }
+  const ent = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+  const mx = Math.max(1, ...ent.map(e => e[1]));
+  $("#b-mot-sub").textContent = justs.length ? `${justs.length} dia${justs.length > 1 ? "s" : ""} com hora extra` : "";
+  $("#b-mot").innerHTML = ent.length ? ent.map(([c, v]) => `<span>${esc(c)}</span><span class="track"><i style="width:${v/mx*100}%;${c === "Não justificado" ? "background:var(--warn)" : ""}"></i></span><b class="num">${fmtHM(v)}</b>`).join("")
+    : `<div class="empty" style="grid-column:1/-1"><b>Sem horas extras ainda</b>Quando ficar além do horário, o motivo aparece aqui.</div>`;
+  $("#b-just").innerHTML = justs.slice(0, 12).map(c => `<li data-k="${c.k}"><span class="jd num">${fmtData(c.k)}</span><span class="jt">${c.just ? `<b>${esc(c.just.cat || "")}</b>${c.just.cat && c.just.txt ? " — " : ""}${esc(c.just.txt || "")}` : '<em>Sem justificativa — toque para anotar</em>'}</span><span class="jv num pos">${fmtS(c.saldo)}</span></li>`).join("");
+
+  /* lançamentos */
+  const ls = [...S.lanc].sort((a, b) => b.data.localeCompare(a.data));
+  $("#b-lanc").innerHTML = ls.length ? ls.map(l => `<li data-l="${l.id}"><span class="jd num">${fmtData(l.data)}</span><span class="jt">${esc(l.desc || "Lançamento")}</span><span class="jv num ${cls(l.min)}">${fmtS(l.min)}</span></li>`).join("")
+    : `<li style="cursor:default;color:var(--muted);font-size:13px;justify-content:center">Nenhum lançamento.</li>`;
+}
+
+/* =====================================================================
+   AJUSTES
+   ===================================================================== */
+function renderAjustes(){
+  const c = S.cfg;
+  $("#cfg-week").innerHTML = DOW.map((d, i) => `<label>${d}<input class="num ${c.jornada[i] ? "" : "off"}" data-i="${i}" value="${c.jornada[i] ? fmtHM(c.jornada[i]) : "—"}" inputmode="numeric"></label>`).join("");
+  $("#cfg-semana").textContent = `${fmtHuman(c.jornada.reduce((a, b) => a + b, 0))} por semana`;
+  $("#cfg-nome").value = c.nome; $("#cfg-empresa").value = c.empresa;
+  $("#cfg-intervalo").value = fmtHM(c.intervalo);
+  $("#cfg-tol").value = c.tol; $("#cfg-usartol").checked = c.usarTol;
+  $("#cfg-inicio").value = c.inicio; $("#cfg-saldoini").value = fmtS(c.saldoIni) || "00:00";
+  $("#cfg-faltas").checked = c.faltas;
+  $$("#cfg-tema button").forEach(b => b.classList.toggle("on", b.dataset.t === c.tema));
+}
+function normHora(v){
+  v = String(v).trim();
+  if (!v || v === "—" || v === "-" || v === "0") return 0;
+  if (/^\d{1,2}$/.test(v)) return (+v) * 60;
+  if (/^\d{3,4}$/.test(v)) return (+v.slice(0, -2)) * 60 + (+v.slice(-2));
+  const m = toMin(v.replace(/[h.,]/, ":").replace(/:$/, ":00"));
+  return m === null || m < 0 || m > 1440 ? null : m;
+}
+function aplicarTema(){
+  const t = S.cfg.tema;
+  const escuro = t === "escuro" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.tema = escuro ? "escuro" : "claro";
+}
+
+/* =====================================================================
+   FOLHA: editar um dia
+   ===================================================================== */
+function abrirSheet(html, onMount){
+  $("#sheet-body").innerHTML = html;
+  $("#backdrop").classList.add("on"); $("#sheet").classList.add("on");
+  $("#sheet").scrollTop = 0;
+  onMount && onMount($("#sheet-body"));
+}
+function fecharSheet(){ $("#backdrop").classList.remove("on"); $("#sheet").classList.remove("on"); }
+
+function editarDia(k){
+  const orig = dia(k);
+  const dr = { p:[...(orig.p || [])], tipo: orig.tipo || "normal", just: orig.just ? { ...orig.just } : null, fim: !!orig.fim };
+  abrirSheet(`
+    <h2>${esc(fmtDataLonga(k)).replace(/^./, c => c.toUpperCase())}</h2>
+    <div class="sh-sub">${parseKey(k).getFullYear()} · jornada prevista ${fmtHM(S.cfg.jornada[parseKey(k).getDay()] || 0)}</div>
+    <div class="fld"><label>Tipo do dia</label><select id="d-tipo">${Object.entries(TIPOS).map(([v, t]) => `<option value="${v}" ${dr.tipo === v ? "selected" : ""}>${t.n}</option>`).join("")}</select></div>
+    <div class="fld"><label>Marcações</label><div id="d-pts"></div><button class="btn blk" id="d-add" type="button">${ICO.plus}Adicionar marcação</button></div>
+    <div class="resumo" id="d-res"></div>
+    <div class="fld"><label id="d-jl">Justificativa / observação</label><div id="d-just"></div></div>
+    <div class="sheet-actions"><button class="btn dng" id="d-del" type="button">Limpar</button><button class="btn flex" id="d-cancel" type="button">Cancelar</button><button class="btn pri flex" id="d-save" type="button">Salvar</button></div>
+  `, root => {
+    const desenhar = () => {
+      const n = dr.p.length;
+      root.querySelector("#d-pts").innerHTML = n ? dr.p.map((hm, i) => `<div class="prow"><span>${nomeMarc(i, n, dr.fim || k !== hojeKey())}</span><input type="time" class="inp num" value="${hm}" data-i="${i}"><button type="button" data-rm="${i}" aria-label="Remover">${ICO.x}</button></div>`).join("")
+        : `<div class="empty" style="padding:6px 0 12px">Sem marcações neste dia.</div>`;
+      root.querySelectorAll("#d-pts input").forEach(inp => inp.onchange = () => { if (inp.value) dr.p[+inp.dataset.i] = inp.value; resumo(); });
+      root.querySelectorAll("#d-pts [data-rm]").forEach(b => b.onclick = () => { dr.p.splice(+b.dataset.rm, 1); desenhar(); });
+      resumo();
+    };
+    const resumo = () => {
+      const c = calc(k, { ...dr, p: [...dr.p].sort() });
+      const v = c.andamento ? c.bruto : c.saldo;
+      root.querySelector("#d-res").innerHTML = `<div><small>Trabalhado</small><b class="num">${fmtHM(c.worked)}</b></div><div><small>Previsto</small><b class="num">${fmtHM(c.exp)}</b></div><div><small>Saldo</small><b class="num ${cls(v)}">${fmtS(v)}</b></div>`;
+      const pos = v >= 0;
+      if (resumo._pos !== pos){ resumo._pos = pos; justUI(root.querySelector("#d-just"), dr.just, pos, j => { dr.just = j; }); }
+      root.querySelector("#d-jl").textContent = v > 0 ? "Por que ficou além do horário?" : "Justificativa / observação";
+    };
+    root.querySelector("#d-tipo").onchange = e => { dr.tipo = e.target.value; resumo(); };
+    root.querySelector("#d-add").onclick = () => {
+      const ult = dr.p.length ? toMin(dr.p[dr.p.length-1]) : null;
+      const sug = k === hojeKey() ? nowHM() : ult === null ? "08:00" : fmtClock(ult + (dr.p.length === 1 ? 240 : dr.p.length === 2 ? 60 : 240));
+      dr.p.push(sug); desenhar();
+      const ins = root.querySelectorAll("#d-pts input"); ins[ins.length-1]?.focus();
+    };
+    root.querySelector("#d-cancel").onclick = fecharSheet;
+    root.querySelector("#d-del").onclick = () => {
+      if (!confirm("Apagar as marcações e a justificativa deste dia?")) return;
+      const antes = S.dias[k]; delete S.dias[k]; salvar(); fecharSheet(); tudo();
+      toast("Dia limpo", "Desfazer", () => { if (antes){ S.dias[k] = antes; salvar(); tudo(); } });
+    };
+    root.querySelector("#d-save").onclick = () => {
+      const p = dr.p.filter(Boolean).sort();
+      const d = { p, tipo: dr.tipo };
+      if (dr.just && (dr.just.cat || dr.just.txt)) d.just = dr.just;
+      if ((dr.fim || (k === hojeKey() && p.length >= 4)) && p.length && p.length % 2 === 0) d.fim = true;
+      if (k !== hojeKey() && p.length % 2 === 1){ if (!confirm("Esse dia ficou com um número ímpar de marcações (falta uma saída) e não vai contar no banco. Salvar assim mesmo?")) return; }
+      setDia(k, d); fecharSheet(); tudo(); toast("Dia salvo");
+    };
+    desenhar();
+  });
+}
+
+/* ---------- lançamento manual ---------- */
+function editarLanc(id){
+  const l = S.lanc.find(x => x.id === id) || { id: null, data: hojeKey(), min: 0, desc: "" };
+  let sinal = l.min < 0 ? -1 : 1;
+  const sug = ["Horas pagas na folha", "Folga combinada", "Banco zerado pela empresa", "Correção", "Saldo anterior"];
+  abrirSheet(`
+    <h2>${l.id ? "Editar lançamento" : "Novo lançamento"}</h2>
+    <div class="sh-sub">Use para registrar o que mexe no banco fora das marcações.</div>
+    <div class="fld"><label>Tipo</label><div class="seg" id="l-sinal"><button type="button" data-s="1">+ Crédito</button><button type="button" data-s="-1">− Débito</button></div></div>
+    <div class="fld"><label>Horas</label><input class="inp num" id="l-h" placeholder="Ex.: 04:30" value="${l.min ? fmtHM(l.min) : ""}" inputmode="numeric"></div>
+    <div class="fld"><label>Data</label><input class="inp" type="date" id="l-d" value="${l.data}"></div>
+    <div class="fld"><label>Descrição</label><div class="chips">${sug.map(s => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div><input class="inp" id="l-desc" value="${esc(l.desc)}" placeholder="Ex.: 10h pagas na folha de novembro"></div>
+    <div class="sheet-actions">${l.id ? '<button class="btn dng" id="l-del" type="button">Excluir</button>' : ""}<button class="btn flex" id="l-cancel" type="button">Cancelar</button><button class="btn pri flex" id="l-save" type="button">Salvar</button></div>
+  `, root => {
+    const pinta = () => root.querySelectorAll("#l-sinal button").forEach(b => b.classList.toggle("on", +b.dataset.s === sinal));
+    root.querySelectorAll("#l-sinal button").forEach(b => b.onclick = () => { sinal = +b.dataset.s; pinta(); });
+    pinta();
+    root.querySelectorAll(".chips .chip").forEach(b => b.onclick = () => {
+      root.querySelector("#l-desc").value = b.dataset.s;
+      if (/paga|zerado/i.test(b.dataset.s)){ sinal = -1; pinta(); }
+    });
+    root.querySelector("#l-cancel").onclick = fecharSheet;
+    if (l.id) root.querySelector("#l-del").onclick = () => { S.lanc = S.lanc.filter(x => x.id !== l.id); salvar(); fecharSheet(); tudo(); toast("Lançamento excluído"); };
+    root.querySelector("#l-save").onclick = () => {
+      const m = normHora(root.querySelector("#l-h").value);
+      if (!m){ toast("Informe as horas (ex.: 04:30)"); return; }
+      const novo = { id: l.id || Date.now().toString(36), data: root.querySelector("#l-d").value || hojeKey(), min: m * sinal, desc: root.querySelector("#l-desc").value.trim() };
+      S.lanc = S.lanc.filter(x => x.id !== novo.id).concat(novo); salvar(); fecharSheet(); tudo(); toast("Lançamento salvo");
+    };
+  });
+}
+
+/* ---------- boas-vindas ---------- */
+function boasVindas(){
+  let jor = [0,480,480,480,480,480,0];
+  abrirSheet(`
+    <h2>Bem-vindo ao CruzOn Time 👋</h2>
+    <div class="sh-sub">Três perguntas rápidas e você já pode bater o ponto. Dá para mudar tudo depois em Ajustes.</div>
+    <div class="fld"><label>Como você se chama?</label><input class="inp" id="o-nome" placeholder="Seu nome (opcional)"></div>
+    <div class="fld"><label>Qual é a sua jornada?</label><div class="chips" id="o-jor">
+      <button type="button" class="chip on" data-preset="8x5">8h seg–sex</button>
+      <button type="button" class="chip" data-preset="44">8h48 seg–sex (44h)</button>
+      <button type="button" class="chip" data-preset="44s">8h + 4h sáb</button>
+      <button type="button" class="chip" data-preset="6x5">6h seg–sex</button></div></div>
+    <div class="fld"><label>Já tem saldo no banco de horas?</label><input class="inp num" id="o-saldo" placeholder="Ex.: +12:30 ou −02:00 (deixe vazio se não)"></div>
+    <div class="sheet-actions"><button class="btn pri blk" id="o-ok" type="button">Começar</button></div>
+  `, root => {
+    root.querySelectorAll("#o-jor .chip").forEach(b => b.onclick = () => {
+      jor = PRESETS[b.dataset.preset]; root.querySelectorAll("#o-jor .chip").forEach(x => x.classList.toggle("on", x === b));
+    });
+    root.querySelector("#o-ok").onclick = () => {
+      S.cfg.nome = root.querySelector("#o-nome").value.trim();
+      S.cfg.jornada = [...jor];
+      S.cfg.saldoIni = parseSaldo(root.querySelector("#o-saldo").value) || 0;
+      S.cfg.inicio = S.cfg.inicio || hojeKey();
+      S.cfg.onboard = true; salvar(); fecharSheet(); tudo();
+    };
+  });
+}
+const PRESETS = { "8x5":[0,480,480,480,480,480,0], "44":[0,528,528,528,528,528,0], "44s":[0,480,480,480,480,480,240], "6x5":[0,360,360,360,360,360,0] };
+
+/* =====================================================================
+   EXPORTAÇÕES
+   ===================================================================== */
+function baixar(nome, conteudo, tipo){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  a.download = nome; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function exportarCSV(){
+  const hoje = hojeKey();
+  const linhas = [["Data","Dia","Tipo","Marcações","Trabalhado","Previsto","Saldo","Motivo","Justificativa"]];
+  for (const k of diasDoMes(mesAtual)){
+    if (k > hoje) break;
+    const c = calc(k), d = parseKey(k);
+    linhas.push([fmtData(k) + "/" + d.getFullYear(), DOW_L[d.getDay()], TIPOS[c.tipo].n, c.p.join(" "), fmtHM(c.worked), fmtHM(c.exp), c.conta ? fmtS(c.saldo).replace("−","-") : "", c.just?.cat || "", c.just?.txt || ""]);
+  }
+  const csv = "﻿" + linhas.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  baixar(`cruzon-time-${mesAtual}.csv`, csv, "text/csv;charset=utf-8");
+}
+function imprimirEspelho(){
+  const [y, m] = mesAtual.split("-").map(Number), hoje = hojeKey();
+  let tt = 0, tp = 0, ts = 0;
+  const rows = diasDoMes(mesAtual).map(k => {
+    const c = calc(k), d = parseKey(k);
+    if (k <= hoje && c.conta){ tt += c.worked; tp += c.exp; ts += c.saldo; }
+    const marcas = [0,1,2,3].map(i => `<td>${c.p[i] || ""}</td>`).join("");
+    return `<tr><td>${fmtData(k)} ${DOW[d.getDay()]}</td>${marcas}<td>${c.p.slice(4).join(" ")}</td><td class="n">${c.p.length ? fmtHM(c.worked) : ""}</td><td class="n">${c.conta || c.p.length ? fmtHM(c.exp) : ""}</td><td class="n">${c.conta ? fmtS(c.saldo) : ""}</td><td>${c.tipo !== "normal" ? esc(TIPOS[c.tipo].n) + (c.just ? " — " : "") : ""}${c.just ? esc([c.just.cat, c.just.txt].filter(Boolean).join(": ")) : ""}</td></tr>`;
+  }).join("");
+  $("#espelho").innerHTML = `<h1>Espelho de ponto — ${MES[m-1]} de ${y}</h1>
+    <div class="meta">${esc(S.cfg.nome || "Colaborador(a)")}${S.cfg.empresa ? " · " + esc(S.cfg.empresa) : ""} · emitido em ${fmtData(hoje)}/${new Date().getFullYear()} · saldo do banco: ${fmtS(banco().total)}</div>
+    <table><thead><tr><th>Dia</th><th>Entrada</th><th>Saída int.</th><th>Volta int.</th><th>Saída</th><th>Extras</th><th>Trab.</th><th>Prev.</th><th>Saldo</th><th>Ocorrência / justificativa</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="6">Totais do mês</td><td class="n">${fmtHM(tt)}</td><td class="n">${fmtHM(tp)}</td><td class="n">${fmtS(ts)}</td><td></td></tr></tfoot></table>
+    <div class="ass"><div>${esc(S.cfg.nome || "Colaborador(a)")}</div><div>Gestor(a)</div></div>`;
+  window.print();
+}
+
+/* =====================================================================
+   NAVEGAÇÃO, TOAST, EVENTOS
+   ===================================================================== */
+let viewAtual = "hoje";
+function ir(v){
+  viewAtual = v;
+  $$(".tab").forEach(t => t.classList.toggle("on", t.dataset.v === v));
+  $$(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  render(); window.scrollTo({ top: 0 });
+  history.replaceState(null, "", "#" + v);
+}
+function render(){
+  $("#top-nome").textContent = S.cfg.nome ? S.cfg.nome : "Cartão de ponto pessoal";
+  if (viewAtual === "hoje") renderHoje();
+  if (viewAtual === "mes") renderMes();
+  if (viewAtual === "banco") renderBanco();
+  if (viewAtual === "ajustes") renderAjustes();
+  tick();
+}
+const tudo = render;
+
+let toastT;
+function toast(msg, acao, fn){
+  const t = $("#toast"); $("#toast-msg").textContent = msg;
+  const b = $("#toast-act");
+  if (acao){ b.hidden = false; b.textContent = acao; b.onclick = () => { t.classList.remove("on"); fn(); }; } else b.hidden = true;
+  t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), acao ? 5000 : 2200);
+}
+
+$$(".tab").forEach(t => t.onclick = () => ir(t.dataset.v));
+$("#top-pill").onclick = () => ir("banco");
+$("#s-banco-box").onclick = () => ir("banco");
+$("#btn-punch").onclick = e => registrar(e.currentTarget._acao);
+$("#btn-alt").onclick = e => registrar(e.currentTarget._acao);
+$("#btn-edit-hoje").onclick = () => editarDia(hojeKey());
+$("#tl").onclick = e => { if (e.target.closest("[data-edit]")) editarDia(hojeKey()); };
+$("#backdrop").onclick = fecharSheet;
+$("#m-prev").onclick = () => { const [y, m] = mesAtual.split("-").map(Number); const d = new Date(y, m-2, 1); mesAtual = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; renderMes(); };
+$("#m-next").onclick = () => { const [y, m] = mesAtual.split("-").map(Number); const d = new Date(y, m, 1); mesAtual = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; renderMes(); };
+$("#m-bars").onclick = e => { const b = e.target.closest("[data-k]"); if (b && b.dataset.k <= hojeKey()) editarDia(b.dataset.k); };
+$("#m-list").onclick = e => { const b = e.target.closest("[data-k]"); if (b) editarDia(b.dataset.k); };
+$("#m-csv").onclick = exportarCSV;
+$("#m-print").onclick = imprimirEspelho;
+$("#b-just").onclick = e => { const b = e.target.closest("[data-k]"); if (b) editarDia(b.dataset.k); };
+$("#b-lanc").onclick = e => { const b = e.target.closest("[data-l]"); if (b) editarLanc(b.dataset.l); };
+$("#b-add").onclick = () => editarLanc(null);
+
+/* ajustes */
+$("#cfg-week").addEventListener("change", e => {
+  const i = +e.target.dataset.i, v = normHora(e.target.value);
+  if (v === null){ toast("Use o formato 08:00"); renderAjustes(); return; }
+  S.cfg.jornada[i] = v; salvar(); renderAjustes();
+});
+$("#cfg-week").addEventListener("focusin", e => { if (e.target.value === "—") e.target.value = ""; e.target.select?.(); });
+$$("[data-preset]").forEach(b => { if (!b.closest("#o-jor")) b.onclick = () => { S.cfg.jornada = [...PRESETS[b.dataset.preset]]; salvar(); renderAjustes(); toast("Jornada atualizada"); }; });
+$("#cfg-nome").onchange = e => { S.cfg.nome = e.target.value.trim(); salvar(); render(); };
+$("#cfg-empresa").onchange = e => { S.cfg.empresa = e.target.value.trim(); salvar(); };
+$("#cfg-intervalo").onchange = e => { const v = toMin(e.target.value); if (v !== null){ S.cfg.intervalo = v; salvar(); } };
+$("#cfg-tol").onchange = e => { S.cfg.tol = Math.max(0, Math.min(60, +e.target.value || 0)); salvar(); renderAjustes(); };
+$("#cfg-usartol").onchange = e => { S.cfg.usarTol = e.target.checked; salvar(); render(); };
+$("#cfg-inicio").onchange = e => { S.cfg.inicio = e.target.value || hojeKey(); salvar(); render(); };
+$("#cfg-saldoini").onchange = e => { const v = parseSaldo(e.target.value); if (v === null){ toast("Use o formato +12:30 ou −02:00"); } else { S.cfg.saldoIni = v; salvar(); } renderAjustes(); tick(); };
+$("#cfg-faltas").onchange = e => { S.cfg.faltas = e.target.checked; salvar(); render(); };
+$$("#cfg-tema button").forEach(b => b.onclick = () => { S.cfg.tema = b.dataset.t; salvar(); aplicarTema(); renderAjustes(); });
+$("#cfg-exp").onclick = () => baixar(`cruzon-time-backup-${hojeKey()}.json`, JSON.stringify(S, null, 2), "application/json");
+$("#cfg-imp").onclick = () => $("#cfg-file").click();
+$("#cfg-file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (!s.cfg || !s.dias) throw 0;
+    if (!confirm("Restaurar este backup? Os dados atuais deste aparelho serão substituídos.")) return;
+    S = { v:1, cfg:{ ...DEF_CFG, ...s.cfg, onboard:true }, dias: s.dias, lanc: s.lanc || [] }; salvar(); aplicarTema(); tudo(); toast("Backup restaurado");
+  } catch(err){ toast("Arquivo de backup inválido"); }
+  e.target.value = "";
+};
+$("#cfg-reset").onclick = () => {
+  if (!confirm("Apagar TODOS os registros, lançamentos e configurações deste aparelho?")) return;
+  if (!confirm("Tem certeza? Isso não pode ser desfeito (a não ser que você tenha um backup).")) return;
+  localStorage.removeItem(KEY); S = carregar(); aplicarTema(); ir("hoje"); boasVindas();
+};
+
+/* atalho de teclado (computador) */
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") fecharSheet();
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (["input","textarea","select"].includes(tag) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === "p" && !$("#sheet").classList.contains("on")){ if (viewAtual !== "hoje") ir("hoje"); $("#btn-punch").click(); }
+});
+
+/* instalação como app */
+let promptInstalar = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); promptInstalar = e;
+  $("#cfg-install").hidden = false;
+  if (!localStorage.getItem(KEY + "-noinstall")) $("#install-bar").hidden = false;
+});
+const instalar = async () => {
+  if (!promptInstalar) return;
+  promptInstalar.prompt(); await promptInstalar.userChoice; promptInstalar = null;
+  $("#install-bar").hidden = true; $("#cfg-install").hidden = true;
+  localStorage.setItem(KEY + "-noinstall", "1");
+};
+$("#install-go").onclick = instalar; $("#cfg-install").onclick = instalar;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
+$("#ios-hint").hidden = !ios;
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", aplicarTema);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+
+/* início */
+aplicarTema();
+const h0 = location.hash.slice(1);
+ir(["hoje","mes","banco","ajustes"].includes(h0) ? h0 : "hoje");
+setInterval(tick, 1000);
+if (!S.cfg.onboard) boasVindas();
+</script>
+</body>
+</html>
