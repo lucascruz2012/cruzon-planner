@@ -512,6 +512,9 @@ html[data-theme="dark"] .conhecabtn{color:var(--glow)}
 .cg-lista span{flex:1;min-width:0;display:flex;flex-direction:column}.cg-lista b{font-size:13px}.cg-lista small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cg-lista em{font-style:normal;font-size:11px;color:var(--ink-2);text-align:right;font-family:var(--fn);font-weight:600}
 .cg-sel{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+
+.tk.cr img{border-radius:50%;background:#fff;padding:2px}
+.tk img[src*="s2/favicons"]{background:#fff;padding:3px;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -2578,7 +2581,7 @@ async function deriveKey(pass,saltB64,iter){
   const km=await SUB.importKey("raw",ENC.encode(pass),{name:"PBKDF2"},false,["deriveKey"]);
   return SUB.deriveKey({name:"PBKDF2",salt:ub64(saltB64),iterations:iter||ITER,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
-const APP_VER="2026-12-08a";
+const APP_VER="2026-12-08b";
 async function seal(obj,key){ /* campos que começam com "_" (pendências, avisos) são deste aparelho e não vão para a nuvem */
   const o=obj&&obj.perfil?Object.fromEntries(Object.entries(obj).filter(([k])=>k[0]!=="_")):obj;
   const iv=rnd(12);const ct=await SUB.encrypt({name:"AES-GCM",iv},key,ENC.encode(JSON.stringify(o)));return{iv:b64(iv),ct:b64(ct)};}
@@ -2698,7 +2701,7 @@ async function cacheLocal(){ if(!KEY||!V) return; const w={v:2,salt:SALT,iter:IT
 async function save(now){
   if(RO){ if(Date.now()-ULT_ACAO<1500) abrePlanosInv(); return; } /* acesso vencido: só leitura, nada é gravado */
   DIRTY=true; clearTimeout(SAVET);
-  const go=async()=>{ SAVET=null; await cacheLocal(); if(ME&&NUVEM) await sincroniza(); };
+  const go=async()=>{ SAVET=null; await cacheLocal(); if(ME&&NUVEM){ await sincroniza(); agendaPosicao(); } };
   if(now) return go(); SAVET=setTimeout(go,700);
 }
 async function novaChave(pass){ SALT=b64(rnd(16)); ITERS=ITER; KEY=await deriveKey(pass,SALT,ITERS); }
@@ -3197,12 +3200,13 @@ async function atualizar(silent){
         if(/TOKEN/i.test(e.code+e.message)) semToken=true; erros.push(t0+": "+e.message); V.mkt[t0]={...(V.mkt[t0]||{}),err:e.message,errTs:Date.now()}; }
     }
   }));
-  try{ ok+=await atualizarCripto(); }catch(e){ erros.push("Criptomoedas (CoinGecko): "+e.message); }
+  try{ ok+=await atualizarCripto(); }catch(e){ erros.push("Criptomoedas (CoinGecko): "+e.message);
+    if(/muitas consultas/.test(e.message)) setTimeout(()=>atualizarCripto().then(n=>{ if(n&&V){ V._erros=(V._erros||[]).filter(x=>!/CoinGecko/.test(x)); save(); render(); } }).catch(()=>{}),65000); }
   try{ await atualizarMacro(); }catch(e){ erros.push("Banco Central: "+e.message); }
   V.meta.upd=new Date().toISOString();
   const C2=carteira(); const hoje=todayISO();
   if(C2.lista.length){ V.hist=V.hist.filter(h=>h.d!==hoje); V.hist.push({d:hoje,v:+C2.total.toFixed(2),c:+C2.custo.toFixed(2)}); V.hist.sort((a,b)=>a.d<b.d?-1:1); if(V.hist.length>1500) V.hist=V.hist.slice(-1500); }
-  BUSY=false; $("#bAtualizar").classList.remove("spin"); save(); render();
+  BUSY=false; $("#bAtualizar").classList.remove("spin"); save(); render(); agendaPosicao();
   semModulos=(V.prefs.nivel||0)>0;
   V._aviso=semToken?"token":semModulos?"modulos":(erros.length?"erros":null); V._erros=erros; V._errosTs=Date.now();
   if(!silent||erros.length) toast(erros.length?("Atualizado com "+erros.length+" pendência(s)."+(semToken?" Cadastre o token da brapi em Ajustes.":"")):"Dados atualizados ("+ok+" ativos).");
@@ -3426,9 +3430,21 @@ function vPainel(){
   return h;
 }
 vPainel.after=m=>m.querySelectorAll("[data-tk]").forEach(r=>r.addEventListener("click",()=>detalhe(r.dataset.tk)));
+
+/* logo do emissor da renda fixa (favicon público do site oficial) */
+const BANCOS=[[/nubank|\bnu\b|nu pagamentos|nu financeira/,"nubank.com.br"],[/inter/,"inter.co"],[/ita[uú]|\bion\b/,"itau.com.br"],[/bradesco/,"bradesco.com.br"],[/santander/,"santander.com.br"],
+  [/banco do brasil|^bb\b|\bbb\b/,"bb.com.br"],[/caixa/,"caixa.gov.br"],[/btg/,"btgpactual.com"],[/\bxp\b|xp invest/,"xpi.com.br"],[/c6/,"c6bank.com.br"],[/picpay/,"picpay.com"],
+  [/mercado ?pago/,"mercadopago.com.br"],[/pagbank|pagseguro/,"pagbank.com.br"],[/sofisa/,"sofisadireto.com.br"],[/\bpan\b|banco pan/,"bancopan.com.br"],[/daycoval/,"daycoval.com.br"],
+  [/bmg/,"bancobmg.com.br"],[/original/,"original.com.br"],[/safra/,"safra.com.br"],[/sicredi/,"sicredi.com.br"],[/sicoob/,"sicoob.com.br"],[/banrisul/,"banrisul.com.br"],
+  [/agibank/,"agibank.com.br"],[/neon/,"neon.com.br"],[/will ?bank/,"willbank.com.br"],[/modal/,"modal.com.br"],[/rico/,"rico.com.vc"],[/genial/,"genialinvestimentos.com.br"],
+  [/orama|órama/,"orama.com.br"],[/nomad/,"nomadglobal.com"],[/avenue/,"avenue.us"],[/clear/,"clear.com.br"],[/banco abc|\babc\b/,"abcbrasil.com.br"],[/pine/,"pine.com"],
+  [/indusval|voiter/,"voiter.com"],[/mercantil/,"mercantil.com.br"],[/bs2/,"bs2.com"],[/digio/,"digio.com.br"],[/next/,"next.me"],[/iti/,"iti.itau"],[/xp/,"xpi.com.br"]];
+const favicon=dom=>"https://www.google.com/s2/favicons?domain="+encodeURIComponent(dom)+"&sz=128";
+function rfLogo(rf){ if(!rf) return ""; if(/tesouro/i.test(rf.tipo)||/tesouro nacional/i.test(rf.emissor||"")) return favicon("tesourodireto.com.br");
+  const e=nrmTxt(rf.emissor); if(!e) return ""; const b=BANCOS.find(([r])=>r.test(e)); return b?favicon(b[1]):""; }
 /* nome curto para exibir: títulos de renda fixa cadastrados no app têm código interno (RF…) */
 const nomeAtivo=tk=>{const a=ativo(tk); return a.rf?(a.rf.tipo+(a.rf.emissor?" · "+a.rf.emissor:"")):tk;};
-function tkCell(p){const m=mk(p.tk), a=ativo(p.tk);return `<div class="tk">${m.logo?`<img src="${esc(m.logo)}" alt="" loading="lazy" onerror="this.remove()">`:""}<span class="ph" style="--cc:${clsColor(a.cls)}">${esc(a.rf?"RF":p.tk.slice(0,4))}</span><div>${esc(nomeAtivo(p.tk))}<small>${esc(a.rf?rfTaxaTxt(a.rf):(m.name||a.nome||a.cls))}</small></div></div>`;}
+function tkCell(p){const m=mk(p.tk), a=ativo(p.tk), lg=m.logo||(a.rf?rfLogo(a.rf):"")||(a.cls==="Cripto"&&a.logo?a.logo:"");return `<div class="tk${a.cls==="Cripto"?" cr":""}">${lg?`<img src="${esc(lg)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}<span class="ph" style="--cc:${clsColor(a.cls)}">${esc(a.rf?"RF":p.tk.slice(0,4))}</span><div>${esc(nomeAtivo(p.tk))}<small>${esc(a.rf?rfTaxaTxt(a.rf):(m.name||a.nome||a.cls))}</small></div></div>`;}
 function provMensal(meses,fut){
   const all=provTks().flatMap(proventosDe); const now=new Date(); const out=[];
   for(let i=meses-1;i>=-(fut||0);i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1); const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
@@ -3460,6 +3476,7 @@ async function atualizarCripto(){
   const by={}; (await r.json()).forEach(x=>by[x.id]=x); let n=0;
   tks.forEach(t=>{ const x=by[ativo(t).cg]; if(!x) return;
     const ch=x.price_change_percentage_24h_in_currency??x.price_change_percentage_24h, a1=x.price_change_percentage_1y_in_currency;
+    if(x.image) ativo(t).logo=x.image;
     V.mkt[t]={...(V.mkt[t]||{}),ts:Date.now(),price:x.current_price,chg:ch,name:x.name,logo:x.image||"",rank:x.market_cap_rank,ath:x.ath,athChg:x.ath_change_percentage,r12:a1!=null?a1/100:null,fonteCot:"coingecko"};
     delete V.mkt[t].err; n++; });
   return n;
@@ -3496,7 +3513,7 @@ function formCripto(){
       let tk=escolha.s.replace(/[^A-Z0-9]/g,"").slice(0,12)||"CRIPTO"; if(V.ativos[tk]&&V.ativos[tk].cls!=="Cripto") tk=("C"+tk).slice(0,12);
       if(V.ativos[tk]&&V.ativos[tk].cg&&V.ativos[tk].cg!==escolha.id) tk=(tk+"2").slice(0,12);
       if(f.tipo.value==="V"&&qtd>qtyAt(tk,data)+1e-12) return toast("Você tinha só "+N0.format(qtyAt(tk,data))+" "+tk+" nessa data.");
-      V.lanc.push({id:uid(),tk,tipo:f.tipo.value,data,qtd,preco,taxa}); const a=ativo(tk); a.cls="Cripto"; a.cg=escolha.id; a.nome=escolha.n;
+      V.lanc.push({id:uid(),tk,tipo:f.tipo.value,data,qtd,preco,taxa}); const a=ativo(tk); a.cls="Cripto"; a.cg=escolha.id; a.nome=escolha.n; a.logo=escolha.img;
       V.mkt[tk]={...(V.mkt[tk]||{}),price:escolha.p,name:escolha.n,logo:escolha.img,rank:escolha.rk,ts:Date.now(),fonteCot:"coingecko"};
       save(); close(); render(); toast(escolha.n+" adicionado."); atualizarCripto().then(n=>{if(n){save();render();}}).catch(()=>{});
     });
@@ -3571,6 +3588,37 @@ function formRF(tk){
     const del=ov.querySelector("#rDel"); if(del) del.addEventListener("click",()=>{ if(!confirm("Excluir esta aplicação?")) return; const ids=V.lanc.filter(x=>x.tk===tk).map(x=>x.id); marcaDel(ids); V.lanc=V.lanc.filter(x=>x.tk!==tk); save(); close(); render(); });
   });
 }
+
+
+/* ======================= POSIÇÃO PARA O RELATÓRIO POR E-MAIL =======================
+   Só a conta de administrador. O resumo da carteira vai cifrado (AES-256-GCM) com a "chave de leitura do relatório",
+   que fica em Ajustes; o banco guarda só o texto cifrado e o relatório agendado o decifra com a mesma chave. */
+let SOU_ADMIN=null, REL_T=null;
+async function souAdmin(){ if(SOU_ADMIN!=null) return SOU_ADMIN; if(!ME||!NUVEM) return false;
+  try{ SOU_ADMIN=!!(await sb("/rest/v1/rpc/relatorio_sou_admin",{method:"POST",body:"{}"})); }catch(e){ SOU_ADMIN=false; } return SOU_ADMIN; }
+function resumoPosicao(){
+  const C=carteira();
+  return {gerado:new Date().toISOString(), patrimonio:+C.total.toFixed(2), investido:+C.custo.toFixed(2),
+    ativos:C.lista.map(p=>{ const a=ativo(p.tk), m=mk(p.tk), l=V.lanc.find(x=>x.tk===p.tk&&x.tipo==="C");
+      const o={ticker:p.tk, classe:p.cls, nome:a.rf?nomeAtivo(p.tk):(m.name||a.nome||""), quantidade:p.qtd, precoMedio:+p.pm.toFixed(6), custo:+p.custo.toFixed(2),
+        cotacao:p.preco!=null?+(+p.preco).toFixed(6):null, valor:+p.valor.toFixed(2), peso:+p.peso.toFixed(4)};
+      if(a.cg) o.coingeckoId=a.cg;
+      if(a.rf) Object.assign(o,{rendaFixa:{tipo:a.rf.tipo,emissor:a.rf.emissor,rentabilidade:rfTaxaTxt(a.rf),indexador:a.rf.idx,taxa:a.rf.taxa,aplicacao:l?l.data:null,vencimento:a.rf.venc||null,liquidezDiaria:!!a.rf.liq,
+        valorInformadoPeloBanco:a.manual!=null?a.manual:null,valorEstimado:p.estimado?+p.valor.toFixed(2):null}});
+      return o; })};
+}
+async function enviarPosicao(forcar){
+  if(!V||!ME||!NUVEM||RO||!V.prefs.relOn||!(V.prefs.relKey||"").trim()) return false;
+  if(!(await souAdmin())) return false;
+  const r=resumoPosicao(), marca=JSON.stringify(r.ativos.map(x=>[x.ticker,x.quantidade,x.custo,x.rendaFixa||null,x.valor>0]));
+  if(!forcar&&marca===V._relMarca&&Date.now()-(V._relTs||0)<6*36e5) return false; /* sem mudança na posição: reenvia no máximo a cada 6 h (cotações) */
+  const k=await SUB.importKey("raw",await SUB.digest("SHA-256",ENC.encode(V.prefs.relKey.trim())),"AES-GCM",false,["encrypt"]);
+  const iv=rnd(12), ct=new Uint8Array(await SUB.encrypt({name:"AES-GCM",iv},k,ENC.encode(JSON.stringify(r))));
+  const tudo=new Uint8Array(12+ct.length); tudo.set(iv); tudo.set(ct,12);
+  await sb("/rest/v1/invest_relatorio?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:ME.id,box:b64(tudo),atualizado_em:new Date().toISOString()})});
+  V._relMarca=marca; V._relTs=Date.now(); return true;
+}
+const agendaPosicao=()=>{ clearTimeout(REL_T); REL_T=setTimeout(()=>enviarPosicao().catch(()=>{}),4000); };
 
 /* ======================= CONHEÇA A EMPRESA / O FUNDO ======================= */
 let PERFIS=null, PERFIS_P=null;
@@ -4270,6 +4318,11 @@ function vAjustes(){
       <div class="fld"><label>Atualizar automaticamente ao abrir, se os dados tiverem mais de</label><select id="aAuto">${[1,3,6,12,24].map(h=>`<option value="${h}" ${V.prefs.autoHoras==h?"selected":""}>${h} hora${h>1?"s":""}</option>`).join("")}</select></div>
       <div class="acts"><button class="btn" id="aTestar">Testar conexão</button><button class="btn primary" id="aSalvaTok">Salvar</button></div>
       ${V._erros&&V._erros.length?`<details><summary>Pendências da atualização de ${new Date(V._errosTs||Date.now()).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} neste aparelho (${V._erros.length})</summary><ul style="font-size:12px;margin:6px 0 0;padding-left:18px">${V._erros.slice(0,20).map(e=>`<li>${esc(e)}</li>`).join("")}</ul></details>`:""}</div>
+    <div class="card hidden" id="relCard"><h3>Relatório por e-mail</h3><p class="cap">Os relatórios de segunda, quarta e sexta analisam a <b>posição atual</b> desta carteira (quantidades, preço médio, cripto e renda fixa). O resumo vai <b>cifrado</b> com a chave de leitura do relatório: o servidor só guarda texto embaralhado.</p>
+      <label class="chk" style="margin-top:0"><input type="checkbox" id="relOn" ${V.prefs.relOn?"checked":""}> Enviar minha posição para o relatório</label>
+      <div class="fld"><label>Chave de leitura do relatório</label><div class="pw"><input id="relKey" type="password" value="${esc(V.prefs.relKey||"")}" autocomplete="off" placeholder="cole a chave combinada"><button type="button" class="eye" aria-label="Mostrar"><svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <p class="mut" style="font-size:12px;margin:6px 0 0" id="relSt">${V._relTs?"Último envio neste aparelho: "+new Date(V._relTs).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Ainda não enviado deste aparelho."}</p>
+      <div class="acts"><button class="btn primary" id="relSalva">Salvar e enviar agora</button></div></div>
     <div class="card"><h3>Conta e segurança</h3><p class="cap">Conta: <b>${esc((ME&&ME.email)||V.perfil.email||"")}</b> (a mesma do CruzOn Planner) · ${!ME?"só neste aparelho":NUVEM?"sincronizada entre aparelhos":"nuvem indisponível"}.<br>A carteira é criptografada com AES-256 antes de ir para a nuvem. A chave vem da sua senha (PBKDF2, ${N0.format(ITERS)} iterações) e nunca é gravada.<br><span class="mut">Versão do app: ${APP_VER}</span></p>
       <div class="fld"><label>Bloquear após inatividade</label><select id="aLock">${[5,10,15,30,60].map(m=>`<option value="${m}" ${V.prefs.lock==m?"selected":""}>${m} minutos</option>`).join("")}</select></div>
       <div class="fld"><label>Seu nome</label><input id="aNome" value="${esc(V.perfil.nome)}" maxlength="60"></div>
@@ -4293,6 +4346,12 @@ function vAjustes(){
   </div>`;
 }
 vAjustes.after=m=>{
+  souAdmin().then(ok=>{ const c=$("#relCard"); if(c&&ok) c.classList.remove("hidden"); });
+  const rs=$("#relSalva"); if(rs) rs.addEventListener("click",async()=>{ V.prefs.relOn=$("#relOn").checked; V.prefs.relKey=$("#relKey").value.trim();
+    if(V.prefs.relOn&&V.prefs.relKey.length<20) return toast("Cole a chave de leitura completa.");
+    save(); if(!V.prefs.relOn) return toast("Envio para o relatório desligado.");
+    try{ await enviarPosicao(true); $("#relSt").textContent="Enviado agora: o próximo relatório já usa esta posição."; toast("Posição enviada para o relatório."); }
+    catch(e){ toast(/invest_relatorio|relation|42P01|404/i.test(e.message+e.code)?"Falta rodar o 22-relatorio-posicao.sql no Supabase.":"Não foi possível enviar: "+e.message,"alerta"); } });
   const pl=$("#aPlanos"); if(pl) pl.addEventListener("click",abrePlanosInv);
   $("#aIndCopiar").addEventListener("click",()=>{const i=$("#aIndLink"); i.select(); try{navigator.clipboard.writeText(i.value).then(()=>toast("Link copiado."),()=>{document.execCommand("copy");toast("Link copiado.");});}catch(e){document.execCommand("copy");toast("Link copiado.");}});
   $("#aIndZap").addEventListener("click",()=>window.open("https://wa.me/?text="+encodeURIComponent(textoIndica()),"_blank","noopener"));
