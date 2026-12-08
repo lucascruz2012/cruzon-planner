@@ -503,6 +503,15 @@ html[data-theme="dark"] .conhecabtn{color:var(--glow)}
 .cn-imv button[aria-pressed="true"]{border-color:var(--em1);box-shadow:0 0 0 3px color-mix(in srgb,var(--em1) 18%,transparent)}
 .cn-imv b{font-size:12.5px}.cn-imv small{font-size:11px;color:var(--muted)}.cn-imv span{font-size:11px;color:var(--ink-2);font-weight:600}
 @media(max-width:760px){ .cn-fotos img{height:190px} .cn-mapa iframe{height:240px} }
+
+/* cripto e renda fixa */
+.cg-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;max-height:52vh;overflow:auto;margin-top:8px;padding:2px}
+.cg-lista button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:8px 10px;transition:border-color .15s,background .15s}
+.cg-lista button:hover{border-color:var(--em1);background:var(--surface-2)}
+.cg-lista img,.cg-sel img{width:30px;height:30px;border-radius:50%;flex:0 0 auto}
+.cg-lista span{flex:1;min-width:0;display:flex;flex-direction:column}.cg-lista b{font-size:13px}.cg-lista small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-lista em{font-style:normal;font-size:11px;color:var(--ink-2);text-align:right;font-family:var(--fn);font-weight:600}
+.cg-sel{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 </style>
 </head>
 <body>
@@ -2569,7 +2578,7 @@ async function deriveKey(pass,saltB64,iter){
   const km=await SUB.importKey("raw",ENC.encode(pass),{name:"PBKDF2"},false,["deriveKey"]);
   return SUB.deriveKey({name:"PBKDF2",salt:ub64(saltB64),iterations:iter||ITER,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
-const APP_VER="2026-12-01a";
+const APP_VER="2026-12-08a";
 async function seal(obj,key){ /* campos que começam com "_" (pendências, avisos) são deste aparelho e não vão para a nuvem */
   const o=obj&&obj.perfil?Object.fromEntries(Object.entries(obj).filter(([k])=>k[0]!=="_")):obj;
   const iv=rnd(12);const ct=await SUB.encrypt({name:"AES-GCM",iv},key,ENC.encode(JSON.stringify(o)));return{iv:b64(iv),ct:b64(ct)};}
@@ -2900,7 +2909,7 @@ $("#bAtualizar").addEventListener("click",()=>atualizar(false));
 $("#bRecarregar").addEventListener("click",recarregarApp);
 
 /* ======================= CLASSES DE ATIVO ======================= */
-const CLASSES=["Ação","FII","ETF","BDR","Renda fixa","Outro"];
+const CLASSES=["Ação","FII","ETF","BDR","Cripto","Renda fixa","Outro"];
 const ETFS=new Set("BOVA11 BOVV11 BOVB11 BOVX11 IVVB11 SMAL11 SMAC11 HASH11 GOLD11 DIVO11 SPXI11 NASD11 XINA11 ACWI11 EURP11 BBSD11 ECOO11 FIND11 MATB11 PIBB11 BRAX11 XBOV11 IMAB11 IRFM11 B5P211 FIXA11 LFTS11 TECK11 QBTC11 ETHE11 BITH11 DEFI11 META11 WEB311 USDB11 NTNS11 B5MB11 IB5M11 DEBB11 GOVE11 ESGB11 UTEC11 CMDB11 BITI11 QETH11".split(" "));
 function guessClass(tk){
   tk=tk.toUpperCase();
@@ -2911,7 +2920,7 @@ function guessClass(tk){
   return "Outro";
 }
 const isListed=c=>c!=="Renda fixa"&&c!=="Outro";
-const clsColor=c=>({"Ação":"var(--c1)","FII":"var(--c2)","ETF":"var(--c3)","BDR":"var(--c7)","Renda fixa":"var(--c4)","Outro":"var(--c5)"})[c]||"var(--c8)";
+const clsColor=c=>({"Ação":"var(--c1)","FII":"var(--c2)","ETF":"var(--c3)","BDR":"var(--c7)","Cripto":"#7C4DFF","Renda fixa":"var(--c4)","Outro":"var(--c5)"})[c]||"var(--c8)";
 function ativo(tk){ if(!V.ativos[tk]) V.ativos[tk]={cls:guessClass(tk),vp:null,manual:null,nota:""}; return V.ativos[tk]; }
 
 /* ======================= CÁLCULO DA CARTEIRA ======================= */
@@ -3024,7 +3033,7 @@ function mk(tk){
   const mx=MAX52&&MAX52.ativos&&MAX52.ativos[tk];
   if(mx){ /* a máxima da cotação ao vivo pode vir sem ajuste de desdobramento: muito acima da ajustada, vale a ajustada */
     out.high52=(out.high52&&out.high52<=mx[0]*1.3)?Math.max(out.high52,mx[0]):mx[0]; if(!out.low52||out.low52<mx[1]*0.5) out.low52=mx[1]; if(mx[2]!=null) out.r12=mx[2]; }
-  if(cls==="ETF"&&!(s12>0)){ out.dy12=null; out.div12=null; } /* ETF que não pagou proventos: DY não se aplica (muitos reinvestem) */
+  if((cls==="ETF"||cls==="Cripto"||cls==="Renda fixa")&&!(s12>0)){ out.dy12=null; out.div12=null; } /* ETF que não pagou proventos: DY não se aplica (muitos reinvestem) */
   if(cls==="Ação"){
     const c=indCVM(tk,m.price);
     if(c){ ["pl","pvp","roe","margem","divEbitda","liq","vpa","eps"].forEach(k=>{ if(c[k]!=null) out[k]=c[k]; else if(k!=="vpa"&&k!=="eps") out[k]=out[k]??null; });
@@ -3065,7 +3074,8 @@ function carteira(){
     provRec+=p.provRec; prov12+=p.prov12; provAReceber+=p.provFut;
     if(p.qtd<=0) continue;
     p.cls=a.cls; p.pm=p.custo/p.qtd;
-    p.preco=a.cls==="Renda fixa"||a.cls==="Outro"?(a.manual!=null?a.manual/p.qtd:p.pm):(m.price!=null?m.price:null);
+    if(a.cls==="Renda fixa"||a.cls==="Outro"){ const est=a.manual==null&&a.rf?rfEstimado(tk):null; p.estimado=est!=null; p.preco=a.manual!=null?a.manual/p.qtd:est!=null?est/p.qtd:p.pm; }
+    else p.preco=m.price!=null?m.price:null;
     p.valor=p.preco!=null?p.preco*p.qtd:p.custo;
     p.semPreco=p.preco==null;
     p.ganho=p.valor-p.custo; p.ganhoPct=p.custo?p.ganho/p.custo:0;
@@ -3163,7 +3173,7 @@ async function cotacoesLista(quero){
   return out;
 }
 async function atualizar(silent){
-  if(BUSY) return; const tks=tickers().filter(t=>isListed(ativo(t).cls));
+  if(BUSY) return; const tks=tickers().filter(t=>isListed(ativo(t).cls)&&ativo(t).cls!=="Cripto");
   const C=carteira(); const ativos=new Set(C.lista.map(p=>p.tk));
   BUSY=true; $("#bAtualizar").classList.add("spin"); carregaFiis(); carregaAcoes(); carregaMax52(); carregaRend();
   const erros=[]; let ok=0, semToken=false, semModulos=false;
@@ -3187,6 +3197,7 @@ async function atualizar(silent){
         if(/TOKEN/i.test(e.code+e.message)) semToken=true; erros.push(t0+": "+e.message); V.mkt[t0]={...(V.mkt[t0]||{}),err:e.message,errTs:Date.now()}; }
     }
   }));
+  try{ ok+=await atualizarCripto(); }catch(e){ erros.push("Criptomoedas (CoinGecko): "+e.message); }
   try{ await atualizarMacro(); }catch(e){ erros.push("Banco Central: "+e.message); }
   V.meta.upd=new Date().toISOString();
   const C2=carteira(); const hoje=todayISO();
@@ -3227,7 +3238,16 @@ function saude(p,C){
   if(m.price&&m.high52&&isListed(a.cls)){const q=1-m.price/m.high52;
     if(q*100>=L.quedaMax) add("r","Queda forte: cotação "+pct(q,0)+" abaixo da máxima de 52 semanas ("+money(m.high52)+"). Investigue o motivo antes de aportar.");
     else if(q*100>=(L.quedaMaxY??20)) add("y","Cotação "+pct(q,0)+" abaixo da máxima de 52 semanas ("+money(m.high52)+").");}
-  if(m.chg!=null&&m.chg<=-L.quedaDia&&isListed(a.cls)) add("y","Queda forte no último pregão ("+spct(m.chg/100)+"). Procure notícias.");
+  if(a.cls==="Cripto"){ if(m.chg!=null&&m.chg<=-10) add("y","Queda de "+spct(m.chg/100)+" em 24 horas. Criptomoedas oscilam muito: confira o motivo antes de aportar.");
+    if(m.athChg!=null&&m.athChg<=-70) add("y","Cotação "+pct(-m.athChg/100,0)+" abaixo da máxima histórica ("+money(m.ath)+")."); }
+  else if(m.chg!=null&&m.chg<=-L.quedaDia&&isListed(a.cls)) add("y","Queda forte no último pregão ("+spct(m.chg/100)+"). Procure notícias.");
+  if(a.cls==="Renda fixa"&&a.rf){ const rf=a.rf, hoje=todayISO();
+    if(rf.venc&&rf.venc<=hoje) add("y","Venceu em "+brDate(rf.venc)+": confirme o resgate e atualize o app.");
+    else if(rf.venc){ const d=Math.round((new Date(rf.venc)-new Date(hoje))/864e5); if(d<=30) add("y","Vence em "+d+" dia(s) ("+brDate(rf.venc)+"): planeje o reinvestimento."); }
+    if(RF_FGC.includes(rf.tipo)&&rf.emissor){ const tot=carteira().lista.filter(x=>{const b=ativo(x.tk); return b.rf&&RF_FGC.includes(b.rf.tipo)&&nrmTxt(b.rf.emissor)===nrmTxt(rf.emissor);}).reduce((s2,x)=>s2+x.valor,0);
+      if(tot>250000) add("y","Você tem "+money(tot)+" em títulos de "+rf.emissor+": acima do limite de R$ 250 mil do FGC por instituição."); }
+    if(rf.idx==="manual"&&a.manual==null) add("n","Informe o valor atual no detalhe do ativo (Configurações do ativo).");
+  }
   if(a.cls==="Ação"||a.cls==="BDR"){
     var semInd=m.price!=null&&m.pl==null&&m.roe==null&&m.divEbitda==null&&m.margem==null;
     if(semInd) add("n","Indicadores fundamentalistas indisponíveis no momento: o semáforo não avaliou os fundamentos deste ativo.");
@@ -3379,7 +3399,7 @@ function vPainel(){
   const porCls={}; C.lista.forEach(p=>porCls[p.cls]=(porCls[p.cls]||0)+p.valor);
   const clsRows=CLASSES.filter(c=>porCls[c]).map(c=>({nm:c,v:porCls[c],color:clsColor(c),right:pct(porCls[c]/C.total,1),tip:`<b>${c}</b>${money(porCls[c])} · ${pct(porCls[c]/C.total,1)}`}));
   const top=C.lista.slice(0,10); const resto=C.lista.slice(10).reduce((s,p)=>s+p.valor,0);
-  const atvRows=top.map(p=>({nm:p.tk,v:p.valor,color:clsColor(p.cls),right:pct(p.peso,1),tip:`<b>${p.tk}</b>${money(p.valor)} · ${pct(p.peso,1)} da carteira`}));
+  const atvRows=top.map(p=>({nm:nomeAtivo(p.tk),v:p.valor,color:clsColor(p.cls),right:pct(p.peso,1),tip:`<b>${p.tk}</b>${money(p.valor)} · ${pct(p.peso,1)} da carteira`}));
   if(resto) atvRows.push({nm:"Outros ("+(C.lista.length-10)+")",v:resto,color:"var(--line-2)",right:pct(resto/C.total,1),tip:`<b>Outros</b>${money(resto)}`});
   const clsUsadas=CLASSES.filter(c=>porCls[c]);
   h+=`<div class="grid two" style="margin-top:14px">
@@ -3406,7 +3426,9 @@ function vPainel(){
   return h;
 }
 vPainel.after=m=>m.querySelectorAll("[data-tk]").forEach(r=>r.addEventListener("click",()=>detalhe(r.dataset.tk)));
-function tkCell(p){const m=mk(p.tk);return `<div class="tk">${m.logo?`<img src="${esc(m.logo)}" alt="" loading="lazy" onerror="this.remove()">`:""}<span class="ph" style="--cc:${clsColor(ativo(p.tk).cls)}">${esc(p.tk.slice(0,4))}</span><div>${esc(p.tk)}<small>${esc(m.name||ativo(p.tk).nome||ativo(p.tk).cls)}</small></div></div>`;}
+/* nome curto para exibir: títulos de renda fixa cadastrados no app têm código interno (RF…) */
+const nomeAtivo=tk=>{const a=ativo(tk); return a.rf?(a.rf.tipo+(a.rf.emissor?" · "+a.rf.emissor:"")):tk;};
+function tkCell(p){const m=mk(p.tk), a=ativo(p.tk);return `<div class="tk">${m.logo?`<img src="${esc(m.logo)}" alt="" loading="lazy" onerror="this.remove()">`:""}<span class="ph" style="--cc:${clsColor(a.cls)}">${esc(a.rf?"RF":p.tk.slice(0,4))}</span><div>${esc(nomeAtivo(p.tk))}<small>${esc(a.rf?rfTaxaTxt(a.rf):(m.name||a.nome||a.cls))}</small></div></div>`;}
 function provMensal(meses,fut){
   const all=provTks().flatMap(proventosDe); const now=new Date(); const out=[];
   for(let i=meses-1;i>=-(fut||0);i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1); const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
@@ -3417,6 +3439,138 @@ function provMensal(meses,fut){
 function provChart(m){const d=provMensal(m,3); if(!d.some(x=>x.v||x.v2)) return `<div class="empty" style="padding:26px">Sem proventos registrados. Atualize os dados para buscar o histórico de cada ativo.</div>`;
   return `<div class="legend"><span><i style="background:var(--c3)"></i>Recebido</span><span><i style="background:var(--c3);opacity:.38"></i>A receber</span></div>`+barChart(d,{color:"var(--c3)",aria:"Proventos por mês"});}
 
+
+
+/* ======================= CRIPTOMOEDAS (CoinGecko, sem token) ======================= */
+let CG_TOP=null;
+async function cgTop(){
+  if(CG_TOP) return CG_TOP;
+  try{ const c=JSON.parse(localStorage.getItem("cruzinvest_cgtop_v1")||"null"); if(c&&Date.now()-c.ts<12*36e5){ CG_TOP=c.l; return CG_TOP; } }catch(e){}
+  const r=await fetch("https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&order=market_cap_desc&per_page=100&page=1");
+  if(!r.ok) throw new Error(r.status===429?"muitas consultas seguidas; tente em 1 minuto":"HTTP "+r.status);
+  CG_TOP=(await r.json()).map(x=>({id:x.id,s:String(x.symbol||"").toUpperCase(),n:x.name,p:x.current_price,img:x.image,rk:x.market_cap_rank}));
+  try{ localStorage.setItem("cruzinvest_cgtop_v1",JSON.stringify({ts:Date.now(),l:CG_TOP})); }catch(e){}
+  return CG_TOP;
+}
+async function atualizarCripto(){
+  const tks=tickers().filter(t=>ativo(t).cls==="Cripto"&&ativo(t).cg); if(!tks.length) return 0;
+  const ids=[...new Set(tks.map(t=>ativo(t).cg))].join(",");
+  const r=await fetch("https://api.coingecko.com/api/v3/coins/markets?vs_currency=brl&ids="+encodeURIComponent(ids)+"&price_change_percentage=24h,1y");
+  if(!r.ok) throw new Error(r.status===429?"muitas consultas seguidas; tente em 1 minuto":"HTTP "+r.status);
+  const by={}; (await r.json()).forEach(x=>by[x.id]=x); let n=0;
+  tks.forEach(t=>{ const x=by[ativo(t).cg]; if(!x) return;
+    const ch=x.price_change_percentage_24h_in_currency??x.price_change_percentage_24h, a1=x.price_change_percentage_1y_in_currency;
+    V.mkt[t]={...(V.mkt[t]||{}),ts:Date.now(),price:x.current_price,chg:ch,name:x.name,logo:x.image||"",rank:x.market_cap_rank,ath:x.ath,athChg:x.ath_change_percentage,r12:a1!=null?a1/100:null,fonteCot:"coingecko"};
+    delete V.mkt[t].err; n++; });
+  return n;
+}
+function formCripto(){
+  let escolha=null;
+  modal(`<div class="mh"><h3>Adicionar criptomoeda</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+    <div class="fld" style="margin-top:0"><label>Buscar entre as 100 maiores por valor de mercado</label><input id="cgBusca" placeholder="Bitcoin, ETH, Solana…" autocomplete="off"></div>
+    <div id="cgLista" class="cg-lista"><div class="empty" style="padding:20px">Carregando a lista…</div></div>
+    <form id="fc" class="frm hidden" autocomplete="off">
+      <div class="fld" style="grid-column:1/-1"><label>Moeda escolhida</label><div id="cgSel" class="cg-sel"></div></div>
+      <div class="fld"><label>Operação</label><select name="tipo"><option value="C">Compra</option><option value="V">Venda</option></select></div>
+      <div class="fld"><label>Data</label><input name="data" type="date" value="${todayISO()}" max="${todayISO()}"></div>
+      <div class="fld"><label>Quantidade</label><input name="qtd" inputmode="decimal" placeholder="ex.: 0,0153"></div>
+      <div class="fld"><label>Preço por unidade (R$)</label><input name="preco" inputmode="decimal"></div>
+      <div class="fld"><label>…ou valor total pago (R$)</label><input name="tot" inputmode="decimal" placeholder="o app calcula o preço"></div>
+      <div class="fld"><label>Taxas (R$, opcional)</label><input name="taxa" inputmode="decimal"></div>
+    </form>
+    <p class="mut" style="font-size:12px">Cotação em reais pela CoinGecko, atualizada junto com a carteira. Criptomoedas não têm garantia do FGC e oscilam muito.</p>
+    <div class="acts"><button class="btn" data-close>Cancelar</button><button class="btn primary" id="cOk2" disabled>Salvar</button></div>`,
+  (ov,close)=>{
+    const lista=ov.querySelector("#cgLista"), busca=ov.querySelector("#cgBusca"), f=ov.querySelector("#fc"), ok=ov.querySelector("#cOk2");
+    let L=[];
+    const pinta=()=>{ const q=nrmTxt(busca.value); const it=L.filter(x=>!q||nrmTxt(x.n).includes(q)||nrmTxt(x.s).includes(q)).slice(0,100);
+      lista.innerHTML=it.length?it.map(x=>`<button type="button" data-cg="${esc(x.id)}"><img src="${esc(x.img)}" alt="" loading="lazy"><span><b>${esc(x.s)}</b><small>${esc(x.n)}</small></span><em>#${x.rk||"—"}<br>${money(x.p)}</em></button>`).join(""):`<div class="empty" style="padding:16px">Nada encontrado.</div>`; };
+    cgTop().then(l=>{L=l; pinta();}).catch(e=>{lista.innerHTML=`<div class="msg err">Não foi possível carregar a lista (${esc(e.message)}).</div>`;});
+    busca.addEventListener("input",pinta); setTimeout(()=>busca.focus(),40);
+    lista.addEventListener("click",e=>{ const b=e.target.closest("[data-cg]"); if(!b) return; escolha=L.find(x=>x.id===b.dataset.cg);
+      ov.querySelector("#cgSel").innerHTML=`<img src="${esc(escolha.img)}" alt=""><b>${esc(escolha.n)}</b> <span class="mut">${esc(escolha.s)} · ${money(escolha.p)}</span>`;
+      f.classList.remove("hidden"); lista.classList.add("hidden"); busca.closest(".fld").classList.add("hidden"); f.preco.value=n2(escolha.p); ok.disabled=false; setTimeout(()=>f.qtd.focus(),30); });
+    ok.addEventListener("click",()=>{
+      if(!escolha) return; const qtd=parseNum(f.qtd.value), tot=parseNum(f.tot.value), taxa=parseNum(f.taxa.value)||0, data=f.data.value; let preco=parseNum(f.preco.value);
+      if(!(qtd>0)) return toast("Informe a quantidade."); if(tot>0) preco=tot/qtd; if(!(preco>=0)) return toast("Preço inválido."); if(!data) return toast("Informe a data.");
+      let tk=escolha.s.replace(/[^A-Z0-9]/g,"").slice(0,12)||"CRIPTO"; if(V.ativos[tk]&&V.ativos[tk].cls!=="Cripto") tk=("C"+tk).slice(0,12);
+      if(V.ativos[tk]&&V.ativos[tk].cg&&V.ativos[tk].cg!==escolha.id) tk=(tk+"2").slice(0,12);
+      if(f.tipo.value==="V"&&qtd>qtyAt(tk,data)+1e-12) return toast("Você tinha só "+N0.format(qtyAt(tk,data))+" "+tk+" nessa data.");
+      V.lanc.push({id:uid(),tk,tipo:f.tipo.value,data,qtd,preco,taxa}); const a=ativo(tk); a.cls="Cripto"; a.cg=escolha.id; a.nome=escolha.n;
+      V.mkt[tk]={...(V.mkt[tk]||{}),price:escolha.p,name:escolha.n,logo:escolha.img,rank:escolha.rk,ts:Date.now(),fonteCot:"coingecko"};
+      save(); close(); render(); toast(escolha.n+" adicionado."); atualizarCripto().then(n=>{if(n){save();render();}}).catch(()=>{});
+    });
+  });
+}
+
+/* ======================= RENDA FIXA (CDB, LCI/LCA, Tesouro…) ======================= */
+const RF_TIPOS=["CDB","LCI","LCA","LC","RDB","Tesouro Selic","Tesouro IPCA+","Tesouro Prefixado","Tesouro RendA+ / Educa+","Debênture","CRI","CRA","Poupança","Outro"];
+const RF_FGC=["CDB","LCI","LCA","LC","RDB","Poupança"];
+const RF_IDX=[["cdi","% do CDI"],["cdimais","CDI + taxa ao ano"],["ipca","IPCA + taxa ao ano"],["pre","Prefixado (taxa ao ano)"],["selic","Selic + taxa ao ano"],["manual","Não sei / vou informar o valor"]];
+const nrmTxt=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim();
+const rfTaxaTxt=rf=>rf.idx==="cdi"?n2(rf.taxa).replace(/,00$/,"")+"% do CDI":rf.idx==="cdimais"?"CDI + "+n2(rf.taxa)+"% a.a.":rf.idx==="ipca"?"IPCA + "+n2(rf.taxa)+"% a.a.":rf.idx==="pre"?n2(rf.taxa)+"% a.a. prefixado":rf.idx==="selic"?"Selic + "+n2(rf.taxa)+"% a.a.":"Valor informado";
+function diasUteis(a,b){ const d0=new Date(a+"T12:00:00"), d1=new Date(b+"T12:00:00"); if(!(d1>d0)) return 0;
+  const tot=Math.round((d1-d0)/864e5), sem=Math.floor(tot/7); let n=sem*5;
+  for(let i=sem*7+1;i<=tot;i++){ const w=new Date(d0.getTime()+i*864e5).getDay(); if(w>0&&w<6) n++; } return n; }
+/* fator do CDI dia a dia (série 12 do Banco Central); dias que a série ainda não cobre usam a Selic meta atual */
+function fatorCdi(de,ate,pct,mais){
+  const serie=(V.cdi&&V.cdi.serie)||[]; let f=1, ult=de, n=0;
+  for(const [d,r] of serie){ if(d<=de||d>ate) continue; f*=1+(r/100)*(pct/100); if(mais) f*=Math.pow(1+mais/100,1/252); ult=d; n++; }
+  const resto=diasUteis(ult,ate);
+  if(resto>0){ const aa=V.macro&&V.macro.selic!=null?V.macro.selic-0.1:null; if(aa==null) return n?f:null;
+    const dia=Math.pow(1+aa/100,1/252)-1; f*=Math.pow(1+dia*pct/100,resto); if(mais) f*=Math.pow(1+mais/100,resto/252); }
+  return f;
+}
+function rfFator(rf,de,ate){
+  if(!(ate>de)) return 1;
+  if(rf.idx==="cdi") return fatorCdi(de,ate,+rf.taxa||100,0);
+  if(rf.idx==="cdimais"||rf.idx==="selic") return fatorCdi(de,ate,100,+rf.taxa||0);
+  if(rf.idx==="pre") return Math.pow(1+(+rf.taxa||0)/100,diasUteis(de,ate)/252);
+  if(rf.idx==="ipca"){ const ip=V.macro&&V.macro.ipca12; if(ip==null) return null; return Math.pow((1+ip/100)*(1+(+rf.taxa||0)/100),diasUteis(de,ate)/252); }
+  return null;
+}
+/* valor bruto estimado (antes do IR), pela taxa contratada: curva do papel, não a marcação a mercado */
+function rfEstimado(tk){
+  const a=ativo(tk), rf=a.rf; if(!rf||rf.idx==="manual") return null;
+  const hoje=todayISO(), ate=rf.venc&&rf.venc<hoje?rf.venc:hoje; let tot=0;
+  for(const l of V.lanc.filter(x=>x.tk===tk)){ const f=rfFator(rf,l.data,ate); if(f==null) return null; tot+=(l.tipo==="C"?1:-1)*l.qtd*l.preco*f; }
+  return Math.max(0,tot);
+}
+function formRF(tk){
+  const ed=!!tk, a=ed?ativo(tk):{}, rf=a.rf||{tipo:"CDB",idx:"cdi",taxa:"",emissor:"",venc:"",liq:false}, l=ed?V.lanc.find(x=>x.tk===tk&&x.tipo==="C"):null;
+  modal(`<div class="mh"><h3>${ed?"Editar":"Adicionar"} renda fixa</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+    <form id="fr" class="frm" autocomplete="off">
+      <div class="fld"><label>Tipo</label><select name="tipo">${RF_TIPOS.map(t=>`<option ${t===rf.tipo?"selected":""}>${t}</option>`).join("")}</select></div>
+      <div class="fld"><label>Emissor / instituição</label><input name="emissor" value="${esc(rf.emissor||"")}" placeholder="ex.: Banco Inter, Tesouro Nacional"></div>
+      <div class="fld"><label>Rentabilidade</label><select name="idx">${RF_IDX.map(([k,t])=>`<option value="${k}" ${k===rf.idx?"selected":""}>${t}</option>`).join("")}</select></div>
+      <div class="fld" id="frTaxa"><label>Taxa</label><input name="taxa" inputmode="decimal" value="${rf.taxa!==""&&rf.taxa!=null?n2(rf.taxa).replace(/,00$/,""):""}" placeholder="ex.: 110 (CDI) ou 6,5"></div>
+      <div class="fld"><label>Data da aplicação</label><input name="data" type="date" value="${l?l.data:todayISO()}" max="${todayISO()}"></div>
+      <div class="fld"><label>Valor aplicado (R$)</label><input name="valor" inputmode="decimal" value="${l?n2(l.qtd*l.preco):""}"></div>
+      <div class="fld"><label>Vencimento (opcional)</label><input name="venc" type="date" value="${esc(rf.venc||"")}"></div>
+      <div class="fld"><label>Valor atual informado pelo banco (opcional)</label><input name="atual" inputmode="decimal" value="${a.manual!=null?n2(a.manual):""}" placeholder="se preencher, vale este"></div>
+      <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="liq" ${rf.liq?"checked":""}> Tem liquidez diária (posso resgatar a qualquer momento)</label>
+    </form>
+    <p class="mut" style="font-size:12px">Sem o valor atual, o app <b>estima</b> o saldo bruto (antes do IR) pela taxa contratada: CDI dia a dia pelo Banco Central, IPCA dos últimos 12 meses e 252 dias úteis por ano. No Tesouro, é o valor na curva do título, não o preço de mercado do dia.</p>
+    <div class="acts">${ed?`<button class="btn danger" id="rDel">Excluir</button>`:""}<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rOk">Salvar</button></div>`,
+  (ov,close)=>{
+    const f=ov.querySelector("#fr"); const sync=()=>{ ov.querySelector("#frTaxa").classList.toggle("hidden",f.idx.value==="manual"); f.taxa.placeholder=f.idx.value==="cdi"?"ex.: 110 (% do CDI)":"ex.: 6,5 (% ao ano)"; };
+    f.idx.addEventListener("change",sync); sync();
+    f.tipo.addEventListener("change",()=>{ const t=f.tipo.value; if(t==="Tesouro Selic"){f.idx.value="selic"; f.emissor.value=f.emissor.value||"Tesouro Nacional";} else if(/IPCA|RendA/.test(t)){f.idx.value="ipca"; f.emissor.value=f.emissor.value||"Tesouro Nacional";} else if(t==="Tesouro Prefixado"){f.idx.value="pre"; f.emissor.value=f.emissor.value||"Tesouro Nacional";} sync(); });
+    ov.querySelector("#rOk").addEventListener("click",()=>{
+      const valor=parseNum(f.valor.value), taxa=parseNum(f.taxa.value), data=f.data.value, atual=parseNum(f.atual.value), idx=f.idx.value;
+      if(!(valor>0)) return toast("Informe o valor aplicado."); if(!data) return toast("Informe a data da aplicação.");
+      if(idx!=="manual"&&!(taxa>=0)) return toast("Informe a taxa."); if(idx==="cdi"&&taxa>0&&taxa<10) return toast("Para % do CDI, use por exemplo 100 ou 110.");
+      if(f.venc.value&&f.venc.value<data) return toast("O vencimento é antes da aplicação.");
+      const id=tk||("RF"+uid().replace(/[^A-Za-z0-9]/g,"").slice(-8).toUpperCase());
+      const nrf={tipo:f.tipo.value,emissor:f.emissor.value.trim(),idx,taxa:idx==="manual"?null:taxa,venc:f.venc.value||"",liq:f.liq.checked};
+      const ob={id:l?l.id:uid(),tk:id,tipo:"C",data,qtd:1,preco:valor,taxa:0};
+      if(l) V.lanc[V.lanc.findIndex(x=>x.id===l.id)]=ob; else V.lanc.push(ob);
+      const b=ativo(id); b.cls="Renda fixa"; b.rf=nrf; b.nome=nrf.tipo+(nrf.emissor?" "+nrf.emissor:"")+" · "+rfTaxaTxt(nrf); b.manual=atual>0?atual:null; b.manualTs=atual>0?Date.now():null;
+      save(); close(); render(); toast(ed?"Renda fixa atualizada.":"Renda fixa adicionada.");
+    });
+    const del=ov.querySelector("#rDel"); if(del) del.addEventListener("click",()=>{ if(!confirm("Excluir esta aplicação?")) return; const ids=V.lanc.filter(x=>x.tk===tk).map(x=>x.id); marcaDel(ids); V.lanc=V.lanc.filter(x=>x.tk!==tk); save(); close(); render(); });
+  });
+}
 
 /* ======================= CONHEÇA A EMPRESA / O FUNDO ======================= */
 let PERFIS=null, PERFIS_P=null;
@@ -3499,6 +3653,7 @@ function conheca(tk){
   });
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-conheca]"); if(b){ e.stopPropagation(); e.preventDefault(); conheca(b.dataset.conheca);} },true);
+document.addEventListener("click",e=>{const b=e.target.closest("[data-rfed]"); if(b){ e.stopPropagation(); e.preventDefault(); const t=b.dataset.rfed; document.querySelectorAll(".ov").forEach(o=>o.remove()); formRF(t);} },true);
 
 /* ---------- CARTEIRA ---------- */
 let SORT={k:"valor",d:-1}, FCLS="Todas";
@@ -3544,8 +3699,10 @@ function vSaude(){
   const L=S.filter(x=>FSAU==="todos"||x.s.lv===FSAU);
   const ind=(p)=>{const m=mk(p.tk), a=ativo(p.tk);
     if(a.cls==="FII"){const vp=a.vp||m.vpa; return [["Cotação",money(m.price)],["DY 12m",pct(m.dy12)],["P/VP",vp&&m.price?n2(m.price/vp):(m.pvp?n2(m.pvp):"—")],["Último rend.",money((m.divs||[]).slice().sort((x,y)=>(y.com||"")<(x.com||"")?-1:1)[0]?.rate)]];}
+    if(a.cls==="Renda fixa"&&a.rf) return [["Aplicado",money(p.custo)],["Valor"+(p.estimado?" (estim.)":""),money(p.valor)],["Rentab.",spct(p.ganhoPct)],["Vencimento",a.rf.venc?brDate(a.rf.venc):(a.rf.liq?"Liquidez diária":"—")]];
     if(!isListed(a.cls)) return [["Valor",money(p.valor)],["Investido",money(p.custo)],["Resultado",spct(p.ganhoPct)],["Peso",pct(p.peso,1)]];
     if(a.cls==="ETF") return [["Cotação",money(m.price)],["Variação 12m",m.r12!=null?spct(m.r12):"—"],["Máx. 52s",money(m.high52)],["Peso",pct(p.peso,1)]];
+    if(a.cls==="Cripto") return [["Cotação",money(m.price)],["24 horas",m.chg!=null?spct(m.chg/100):"—"],["12 meses",m.r12!=null?spct(m.r12):"—"],["Peso",pct(p.peso,1)]];
     return [["P/L",n2(m.pl)],["P/VP",n2(m.pvp)],["ROE",pct(m.roe,1)],["DY 12m",pct(m.dy12)]];};
   return `<div class="pghead"><div><h2>Saúde da carteira</h2><p>Semáforo por ativo com base em indicadores e limites que você define em <b>Ajustes</b>.</p></div>
     <div class="seg" id="fsau">${[["todos","Todos ("+S.length+")"],["r",orb("r",15)+"Risco ("+cnt("r")+")"],["y",orb("y",15)+"Atenção ("+cnt("y")+")"],["g",orb("g",15)+"Saudável ("+cnt("g")+")"]].map(([k,t])=>`<button aria-pressed="${FSAU===k}" data-k="${k}">${t}</button>`).join("")}</div></div>${avisos()}
@@ -3639,7 +3796,7 @@ function nota(w,fut){const h=Math.round(w*.5);
     <path class="w" d="M4 13c6-4 12 4 18 0s12-4 18 0M4 20c6-4 12 4 18 0s12-4 18 0M4 27c6-4 12 4 18 0s12-4 18 0"/><rect class="i" x="4" y="4" width="72" height="32" rx="2.5"/><rect class="s" x="44" y="4" width="3" height="32"/>
     <ellipse class="o" cx="62" cy="20" rx="11" ry="13"/><path class="e" d="M62 9.5a4.6 4.6 0 0 1 4.6 4.8c0 2.2-1.2 4-2.6 4.8 3.6 1 6 3.5 6.6 8.2-2.4 2.6-5.3 4-8.6 4s-6.2-1.4-8.6-4c.6-4.7 3-7.2 6.6-8.2-1.4-.8-2.6-2.6-2.6-4.8A4.6 4.6 0 0 1 62 9.5z"/>
     <text class="t" x="24" y="25" text-anchor="middle">R$</text><text class="c" x="9" y="11.5">$</text><text class="c" x="34.5" y="34.5">$</text><path class="h" d="M6 2h68a4 4 0 0 1 4 4v7H2V6a4 4 0 0 1 4-4z"/></svg>`;}
-const CLS_PL={"Ação":"Ações","FII":"FIIs","ETF":"ETFs","BDR":"BDRs","Renda fixa":"Renda fixa","Outro":"Outros"};
+const CLS_PL={"Ação":"Ações","FII":"FIIs","ETF":"ETFs","BDR":"BDRs","Cripto":"Cripto","Renda fixa":"Renda fixa","Outro":"Outros"};
 function cardMapa(){
   const todosP=provTks().flatMap(proventosDe).filter(dataProv);
   const clsMapa=[...new Set(todosP.map(x=>ativo(x.tk).cls))].sort((a,b)=>CLASSES.indexOf(a)-CLASSES.indexOf(b));
@@ -3946,19 +4103,20 @@ function importarB3(){
 function vLanc(){
   const L=sortedLanc().reverse();
   return `<div class="pghead"><div><h2>Lançamentos</h2><p>Compras e vendas que formam sua carteira. Preço médio e rentabilidade são calculados a partir daqui.</p></div>
-    <div class="toolbar"><button class="btn primary" id="bB3">Importar da B3</button><button class="btn" id="bNovo">+ Novo lançamento</button><button class="btn" id="bImport">Importar planilha</button>${L.length?`<button class="btn" id="bExportCsv">Exportar CSV</button>`:""}</div></div>
-    ${L.length?`<div class="mlist mob">${L.slice(0,300).map(l=>`<div class="mcard" data-ed="${l.id}"><div><b>${esc(l.tk)}</b> <span class="cls">${esc(ativo(l.tk).cls)}</span><div class="sub">${brDate(l.data)} · ${l.tipo==="C"?'<span class="pos">Compra</span>':'<span class="neg">Venda</span>'}</div></div>
+    <div class="toolbar"><button class="btn primary" id="bB3">Importar da B3</button><button class="btn" id="bNovo">+ Novo lançamento</button><button class="btn" id="bCripto">+ Cripto</button><button class="btn" id="bRF">+ Renda fixa</button><button class="btn" id="bImport">Importar planilha</button>${L.length?`<button class="btn" id="bExportCsv">Exportar CSV</button>`:""}</div></div>
+    ${L.length?`<div class="mlist mob">${L.slice(0,300).map(l=>`<div class="mcard" data-ed="${l.id}"><div><b>${esc(nomeAtivo(l.tk))}</b> <span class="cls">${esc(ativo(l.tk).cls)}</span><div class="sub">${brDate(l.data)} · ${l.tipo==="C"?'<span class="pos">Compra</span>':'<span class="neg">Venda</span>'}</div></div>
       <div class="r"><div class="big">${money(l.qtd*l.preco+(l.tipo==="C"?1:-1)*(l.taxa||0))}</div><div class="sub">${N0.format(l.qtd)} × ${money(l.preco)}</div></div></div>`).join("")}</div>`:""}
     <div class="card ${L.length?"desk":""}">${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Ativo</th><th>Classe</th><th>Operação</th><th class="r">Qtd</th><th class="r">Preço</th><th class="r">Taxas</th><th class="r">Total</th><th></th></tr></thead><tbody>
-      ${L.map(l=>`<tr><td>${brDate(l.data)}</td><td><b>${esc(l.tk)}</b></td><td><span class="cls">${esc(ativo(l.tk).cls)}</span></td><td>${l.tipo==="C"?'<span class="pos">Compra</span>':'<span class="neg">Venda</span>'}</td><td class="r num">${N0.format(l.qtd)}</td><td class="r num">${money(l.preco)}</td><td class="r num">${l.taxa?money(l.taxa):"—"}</td><td class="r num">${money(l.qtd*l.preco+(l.tipo==="C"?1:-1)*(l.taxa||0))}</td>
+      ${L.map(l=>`<tr><td>${brDate(l.data)}</td><td><b>${esc(nomeAtivo(l.tk))}</b></td><td><span class="cls">${esc(ativo(l.tk).cls)}</span></td><td>${l.tipo==="C"?'<span class="pos">Compra</span>':'<span class="neg">Venda</span>'}</td><td class="r num">${N0.format(l.qtd)}</td><td class="r num">${money(l.preco)}</td><td class="r num">${l.taxa?money(l.taxa):"—"}</td><td class="r num">${money(l.qtd*l.preco+(l.tipo==="C"?1:-1)*(l.taxa||0))}</td>
       <td class="r"><button class="btn" data-ed="${l.id}" style="padding:5px 9px">Editar</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><b>Nenhum lançamento ainda</b>Use <b>+ Novo lançamento</b> ou <b>Importar planilha</b> para montar sua carteira.</div>`}</div>`;
 }
 vLanc.after=m=>{
   $("#bNovo").addEventListener("click",()=>formLanc());
+  $("#bCripto").addEventListener("click",formCripto); $("#bRF").addEventListener("click",()=>formRF());
   $("#bImport").addEventListener("click",importar);
   $("#bB3").addEventListener("click",importarB3);
   const ex=$("#bExportCsv"); if(ex) ex.addEventListener("click",exportCsv);
-  m.querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>formLanc(V.lanc.find(l=>l.id===b.dataset.ed))));
+  m.querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>{const l=V.lanc.find(x=>x.id===b.dataset.ed); if(l&&ativo(l.tk).rf) formRF(l.tk); else formLanc(l);}));
 };
 function modal(html,onMount){
   const ov=document.createElement("div"); ov.className="ov"; ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
@@ -3979,7 +4137,7 @@ function formLanc(l){
       <div class="fld"><label>Preço unitário (R$)</label><input name="preco" required inputmode="decimal" value="${l.preco===""?"":n2(l.preco)}"></div>
       <div class="fld"><label>Taxas (R$, opcional)</label><input name="taxa" inputmode="decimal" value="${l.taxa?n2(l.taxa):""}"></div>
     </form>
-    <p class="mut" style="font-size:12px">Para renda fixa ou outros ativos sem cotação na bolsa, use quantidade 1 e o valor aplicado como preço. O valor atual é informado no detalhe do ativo.</p>
+    <p class="mut" style="font-size:12px">Para <b>criptomoedas</b> e <b>renda fixa</b> (CDB, LCI/LCA, Tesouro), prefira os botões <b>+ Cripto</b> e <b>+ Renda fixa</b>: eles buscam a cotação e estimam o rendimento.</p>
     <div class="acts">${ed?`<button class="btn danger" id="lDel">Excluir</button>`:""}<button class="btn" data-close>Cancelar</button><button class="btn primary" id="lOk">Salvar</button></div>`,
   (ov,close)=>{
     const f=ov.querySelector("#fl"); const tkI=f.tk;
@@ -3987,7 +4145,7 @@ function formLanc(l){
     setTimeout(()=>tkI.focus(),30);
     ov.querySelector("#lOk").addEventListener("click",()=>{
       const tk=f.tk.value.trim().toUpperCase().replace(/\.SA$/,""), qtd=parseNum(f.qtd.value), preco=parseNum(f.preco.value), taxa=parseNum(f.taxa.value)||0, data=f.data.value;
-      if(!/^[A-Z0-9]{3,12}$/.test(tk)) return toast("Ticker inválido.");
+      if(!/^[A-Z0-9]{2,12}$/.test(tk)) return toast("Ticker inválido.");
       if(!(qtd>0)) return toast("Quantidade inválida."); if(!(preco>=0)) return toast("Preço inválido."); if(!data) return toast("Informe a data.");
       if(f.tipo.value==="V"){const disp=qtyAt(tk,data)+(ed&&l.tipo==="V"&&l.tk===tk?l.qtd:0); if(qtd>disp+1e-9) return toast("Você tinha só "+N0.format(disp)+" "+tk+" nessa data.");}
       const obj={id:ed?l.id:uid(),tk,tipo:f.tipo.value,data,qtd,preco,taxa};
@@ -4057,10 +4215,12 @@ function detalhe(tk){
   const cell=(l,v)=>`<div>${l}<b>${v}</b></div>`;
   const ind=fii?[cell("Cotação",money(m.price)),cell("DY 12m",pct(m.dy12)),cell("P/VP",(a.vp||m.vpa)&&m.price?n2(m.price/(a.vp||m.vpa)):n2(m.pvp)),cell("Rend. 12m/cota",money(m.div12)),cell("Mín. 52s",money(m.low52)),cell("Máx. 52s",money(m.high52)),cell("Var. dia",spct(m.chg!=null?m.chg/100:null)),cell("Peso",pct(p.peso,1))]
     :a.cls==="ETF"?[cell("Cotação",money(m.price)),cell("Var. dia",spct(m.chg!=null?m.chg/100:null)),cell("Variação 12m",m.r12!=null?spct(m.r12):"—"),cell("Mín. 52s",money(m.low52)),cell("Máx. 52s",money(m.high52)),cell("Proventos 12m/cota",m.div12?money(m.div12):"—"),cell("DY 12m",m.dy12!=null?pct(m.dy12):"—"),cell("Peso",pct(p.peso,1))]
+    :a.cls==="Cripto"?[cell("Cotação",money(m.price)),cell("24 horas",m.chg!=null?spct(m.chg/100):"—"),cell("12 meses",m.r12!=null?spct(m.r12):"—"),cell("Máx. histórica",money(m.ath)),cell("Distância da máxima",m.athChg!=null?spct(m.athChg/100):"—"),cell("Ranking (valor de mercado)",m.rank?"#"+m.rank:"—"),cell("Peso",pct(p.peso,1))]
+    :a.cls==="Renda fixa"&&a.rf?[cell("Tipo",esc(a.rf.tipo)),cell("Emissor",esc(a.rf.emissor||"—")),cell("Rentabilidade contratada",esc(rfTaxaTxt(a.rf))),cell("Aplicação",brDate((V.lanc.find(x=>x.tk===tk)||{}).data||"")),cell("Vencimento",a.rf.venc?brDate(a.rf.venc):"—"),cell("Liquidez",a.rf.liq?"Diária":"No vencimento"),cell("Valor"+(p.estimado?" estimado":""),money(p.valor)),cell("Peso",pct(p.peso,1))]
     :isListed(a.cls)?[cell("Cotação",money(m.price)),cell("P/L",n2(m.pl)),cell("P/VP",n2(m.pvp)),cell("ROE",pct(m.roe,1)),cell("Margem líq.",pct(m.margem,1)),cell("Dív.líq/EBITDA",m.divEbitda!=null?n2(m.divEbitda)+"x":"—"),cell("DY 12m",pct(m.dy12)),cell("Liq. corrente",n2(m.liq)),cell("LPA",money(m.eps)),cell("Payout",m.payout!=null?pct(m.payout,0):"—"),cell("Mín. 52s",money(m.low52)),cell("Máx. 52s",money(m.high52)),cell("Peso",pct(p.peso,1))]:[];
   const provs=proventosDe(tk).sort((x,y)=>(y.pay||y.com)<(x.pay||x.com)?-1:1).slice(0,12);
   const lan=V.lanc.filter(l=>l.tk===tk).sort((x,y)=>y.data<x.data?-1:1);
-  modal(`<div class="mh"><div>${tkCell(p)}${conhecaBtn(tk)}${m.setor?`<div class="mut" style="font-size:12px;margin-top:4px">${esc(m.setor)}${m.industria?" · "+esc(m.industria):""}</div>`:""}</div><div style="display:flex;gap:8px;align-items:center">${pill(s.lv)}<button class="x" data-close aria-label="Fechar">×</button></div></div>
+  modal(`<div class="mh"><div>${tkCell(p)}${conhecaBtn(tk)}${a.rf?`<button type="button" class="conhecabtn" data-rfed="${esc(tk)}">${ic3d("cofre",18)}Editar aplicação</button>`:""}${m.setor?`<div class="mut" style="font-size:12px;margin-top:4px">${esc(m.setor)}${m.industria?" · "+esc(m.industria):""}</div>`:""}</div><div style="display:flex;gap:8px;align-items:center">${pill(s.lv)}<button class="x" data-close aria-label="Fechar">×</button></div></div>
     <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">
       <div class="card kpi" style="padding:10px"><div class="lb">Posição</div><div class="vl num" style="font-size:17px">${money(p.valor)}</div><div class="sm">${N0.format(p.qtd)} × ${money(p.preco||p.pm)}</div></div>
       <div class="card kpi" style="padding:10px"><div class="lb">Preço médio</div><div class="vl num" style="font-size:17px">${money(p.pm)}</div><div class="sm">Investido ${money(p.custo)}</div></div>
@@ -4071,7 +4231,7 @@ function detalhe(tk){
     ${fii?`<p class="mut" style="font-size:11.5px;margin:6px 0 0">${m.dySrc==="hist"?"DY 12m calculado com o histórico de rendimentos por cota do fundo (últimos 12 meses), completado com os seus proventos da B3"+(m.dyParcial?`. <b>O rendimento mais recente ainda não apareceu na fonte</b> (último registrado com data-ex em ${esc((m.dyUlt||"").split("-").reverse().join("/"))}); o DY pode estar um pouco abaixo do real`:""):m.dySrc==="cvm"?"DY 12m estimado com os rendimentos informados pelo fundo à CVM":"DY 12m calculado com os seus proventos"}${m.cvm?` · VP por cota: ${a.vp?"informado por você":"CVM, informe de "+esc((m.cvm.vpMes||"").split("-").reverse().join("/"))}`:""}.</p>`:""}
     <h3 style="font-size:14px;margin:12px 0 6px">Análise</h3>
     <ul style="margin:0;padding:0;list-style:none;font-size:13px;display:flex;flex-direction:column;gap:5px">${s.f.length?s.f.map(f=>`<li style="display:flex;gap:7px;align-items:center">${orb(f.lv,15)} ${esc(f.t)}</li>`).join(""):`<li style="display:flex;gap:7px;align-items:center">${orb("g",15)} Nenhum indicador fora dos limites.</li>`}</ul>
-    <div class="links" style="margin-top:12px"><a href="${i10}" target="_blank" rel="noopener">Investidor10 ↗</a><a href="${si}" target="_blank" rel="noopener">Status Invest ↗</a>${fii?`<a href="https://fnet.bmfbovespa.com.br/fnet/publico/abrirGerenciadorDocumentosCVM" target="_blank" rel="noopener">Relatórios (Fundos.NET) ↗</a>`:`<a href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Fatos relevantes (CVM) ↗</a>`}</div>
+${["Ação","FII","ETF","BDR"].includes(a.cls)?`    <div class="links" style="margin-top:12px"><a href="${i10}" target="_blank" rel="noopener">Investidor10 ↗</a><a href="${si}" target="_blank" rel="noopener">Status Invest ↗</a>${fii?`<a href="https://fnet.bmfbovespa.com.br/fnet/publico/abrirGerenciadorDocumentosCVM" target="_blank" rel="noopener">Relatórios (Fundos.NET) ↗</a>`:`<a href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Fatos relevantes (CVM) ↗</a>`}</div>`:a.cls==="Cripto"&&a.cg?`<div class="links" style="margin-top:12px"><a href="https://www.coingecko.com/pt/moedas/${esc(a.cg)}" target="_blank" rel="noopener">CoinGecko ↗</a></div>`:""}
     <details ${!isListed(a.cls)||fii?"open":""}><summary>Configurações do ativo</summary><div class="frm" style="margin-top:4px">
       <div class="fld"><label>Classe</label><select id="dCls">${CLASSES.map(c=>`<option ${a.cls===c?"selected":""}>${c}</option>`).join("")}</select></div>
       ${fii?`<div class="fld"><label>VP por cota (R$)</label><input id="dVp" inputmode="decimal" value="${a.vp?n2(a.vp):""}" placeholder="${m.vpa?n2(m.vpa):"do relatório gerencial"}"></div>`:""}
